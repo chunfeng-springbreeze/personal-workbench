@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>考勤与课程</title>
+
+
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/tailwind.css">
+<style>
+  html { scroll-behavior: smooth; }
+  body { background-color:#F7F4EE; color:#2B2621; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+
+  .bg-wash {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(58% 46% at 10% -4%,  rgba(250,229,206,0.90) 0%, rgba(250,229,206,0) 62%),
+      radial-gradient(46% 40% at 94% 2%,   rgba(228,238,250,0.80) 0%, rgba(228,238,250,0) 64%),
+      radial-gradient(52% 44% at 76% 102%, rgba(243,231,246,0.72) 0%, rgba(243,231,246,0) 62%),
+      radial-gradient(40% 34% at 24% 104%, rgba(232,242,232,0.68) 0%, rgba(232,242,232,0) 60%);
+  }
+
+  ::selection { background: rgba(192,122,78,.18); }
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-thumb { background:#DED7CB; border-radius:999px; border:3px solid #F7F4EE; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  .no-bar::-webkit-scrollbar { display:none; }
+  .no-bar { -ms-overflow-style:none; scrollbar-width:none; }
+
+  .pulse-dot { position:relative; }
+  .pulse-dot::after {
+    content:''; position:absolute; inset:0; border-radius:999px; background:currentColor;
+    opacity:.5; animation: ping 2.2s cubic-bezier(0,0,.2,1) infinite;
+  }
+  @keyframes ping { 0%{transform:scale(1);opacity:.5} 70%,100%{transform:scale(2.6);opacity:0} }
+
+  /* Tab */
+  .tab { color:#948A80; transition: color .25s, background .25s, box-shadow .25s; }
+  .tab:hover { color:#2B2621; background:rgba(255,255,255,.92); }
+  .tab.active { background:#2B2621; color:#F7F4EE; box-shadow:0 14px 26px -14px rgba(43,38,33,.6); }
+
+  /* 日历 */
+  .cal-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+  .cal-weekday { padding:8px 0; text-align:center; font-size:11px; color:#A79E93; letter-spacing:.06em; }
+  .week { position:relative; border-top:1px solid #F2ECE2; }
+  .week:first-of-type { border-top:0; }
+  .day {
+    position:relative; min-height:96px; padding:6px 7px 8px; border-right:1px solid #F5F0E7;
+    transition:background .18s;
+  }
+  .day:nth-child(7n) { border-right:0; }
+  .day:hover { background:#FCFAF6; }
+  .day.sel { background:#FBF4EA; box-shadow: inset 0 0 0 1.5px rgba(192,122,78,.45); border-radius:10px; }
+  .day.out { background:#FCFBF8; }
+  .day.out .dnum { color:#CFC6BA; }
+  .dnum { font-size:12px; color:#6E655B; font-variant-numeric:tabular-nums; display:inline-grid; place-items:center; min-width:20px; height:20px; border-radius:7px; }
+  .day.today .dnum { background:#2B2621; color:#F7F4EE; font-weight:500; }
+
+  .chips { margin-top:3px; }
+  .chip {
+    display:inline-block; max-width:100%; margin-top:4px; margin-right:3px; padding:2px 6px; border-radius:6px;
+    font-size:10.5px; font-weight:500; letter-spacing:.01em;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .chip-ot { background:#EDF5EC; color:#4F7A4A; }
+  .chip-off { background:#FBEDE8; color:#B4574A; }
+  .chip-more { background:#F5F1EA; color:#9A9187; }
+
+  /* 课程长条层 */
+  .lane-layer { position:absolute; left:0; right:0; top:26px; pointer-events:none; }
+  .lane-row { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); height:22px; pointer-events:none; }
+  .course-bar {
+    height:19px; margin:1.5px 3px 0; border-radius:5px; pointer-events:auto;
+    display:flex; align-items:center; padding:0 6px; gap:4px;
+    font-size:10.5px; font-weight:500; color:#fff; white-space:nowrap; overflow:hidden;
+    cursor:pointer; transition:filter .2s, transform .2s;
+  }
+  .course-bar:hover { filter:brightness(1.06); transform:translateY(-1px); }
+  .course-bar .cname { overflow:hidden; text-overflow:ellipsis; }
+
+  .day.weekend { background:#FDFBF7; }
+  .day.weekend.out { background:#FCFAF6; }
+
+  /* 弹层 */
+  .modal-mask {
+    position:fixed; inset:0; z-index:60; background:rgba(43,38,33,.28);
+    backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; padding:20px;
+  }
+  .modal-card {
+    width:100%; max-width:420px; background:#fff; border-radius:20px; padding:20px;
+    box-shadow:0 40px 80px -40px rgba(72,56,40,.5);
+    animation:pop .22s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes pop { from{opacity:0; transform:translateY(8px) scale(.98)} to{opacity:1; transform:none} }
+
+  .field {
+    width:100%; height:38px; border-radius:10px; border:1px solid #E9E2D6; background:#FBF9F5;
+    padding:0 11px; font-size:13px; color:#2B2621; outline:none; transition:all .2s;
+  }
+  .field:focus { border-color:#C07A4E; background:#fff; box-shadow:0 0 0 3px rgba(192,122,78,.09); }
+  .field::placeholder { color:#B6ADA3; }
+
+  .btn-dark { background:#2B2621; color:#F7F4EE; transition:background .2s; }
+  .btn-dark:hover { background:#3a342d; }
+  .btn-ghost { border:1px solid #E9E2D6; background:#fff; color:#5C544C; transition:all .2s; }
+  .btn-ghost:hover { border-color:#DCCBB8; background:#FBF9F5; color:#2B2621; }
+
+  .shake { border-color:#E0A79B !important; background:#FFF7F5 !important; }
+
+  @media (max-width:760px) {
+    .day { min-height:74px; }
+    .chip { font-size:9.5px; padding:1px 4px; }
+  }
+</style>
+</head>
+
+<body class="font-sans">
+
+<div class="bg-wash"></div>
+
+<main class="relative z-10 mx-auto w-full max-w-[1180px] px-5 py-9 sm:px-6 lg:py-12">
+
+  <a href="index.html" class="inline-flex items-center gap-1.5 text-[12px] text-muted transition hover:text-ink">
+    <span class="text-[13px]">←</span> 返回工作台
+  </a>
+
+  <div class="mt-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2.5 text-[10.5px] font-medium uppercase tracking-[0.30em] text-muted">
+        <span class="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-sage text-sage"></span>
+        Work Log
+      </div>
+      <h1 class="mt-4 font-serif text-[30px] font-semibold tracking-[-0.01em] text-ink sm:text-[34px]">
+        考勤与课程
+      </h1>
+      <p class="mt-2 text-[12.5px] text-muted">调休按 0.5 小时起算；课程按日期排布，跨天自动连成一条。</p>
+    </div>
+  </div>
+
+  <!-- 汇总 -->
+  <div class="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div class="rounded-[20px] border border-white/80 bg-white p-4 shadow-[0_18px_40px_-30px_rgba(72,56,40,.35)]">
+      <div class="flex items-center justify-between">
+        <span class="text-[10.5px] tracking-wide text-muted">剩余调休</span>
+        <span class="text-[10px] text-[#B6ADA3]">按 0.5h 计</span>
+      </div>
+      <div class="mt-1.5 flex items-baseline gap-1">
+        <span id="statRemain" class="font-serif text-[28px] font-semibold leading-none text-[#4F7A4A]">11</span>
+        <span class="text-[12px] text-muted">小时</span>
+      </div>
+    </div>
+
+    <div class="rounded-[20px] border border-white/80 bg-white p-4 shadow-[0_18px_40px_-30px_rgba(72,56,40,.35)]">
+      <div class="text-[10.5px] tracking-wide text-muted">本月加班 / 调休</div>
+      <div class="mt-1.5 flex items-baseline gap-1.5">
+        <span id="statOt" class="font-serif text-[22px] font-semibold leading-none text-[#4F7A4A]">0</span>
+        <span class="text-[11px] text-muted">/</span>
+        <span id="statOff" class="font-serif text-[22px] font-semibold leading-none text-[#B4574A]">0</span>
+        <span class="text-[11px] text-muted">小时</span>
+      </div>
+    </div>
+
+    <div class="rounded-[20px] border border-white/80 bg-white p-4 shadow-[0_18px_40px_-30px_rgba(72,56,40,.35)]">
+      <div class="text-[10.5px] tracking-wide text-muted">本月课程</div>
+      <div class="mt-1.5 flex items-baseline gap-1">
+        <span id="statCourse" class="font-serif text-[28px] font-semibold leading-none text-ink">0</span>
+        <span class="text-[12px] text-muted">门</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab -->
+  <div class="mt-8 flex flex-wrap items-center justify-between gap-3">
+    <nav id="tabs" class="no-bar flex items-center gap-1 overflow-x-auto rounded-full border border-white/70 bg-white p-1.5 shadow-[0_4px_20px_rgba(0,0,0,.05)]">
+      <button class="tab active shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-view="attend">考勤情况</button>
+      <button class="tab shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-view="course">课程情况</button>
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <button id="baseBtn" class="btn-ghost h-9 rounded-full px-3.5 text-[11.5px] font-medium">设初始调休</button>
+      <button id="addCourseBtn" class="btn-dark hidden h-9 rounded-full px-4 text-[12px] font-medium">+ 新增课程</button>
+    </div>
+  </div>
+
+  <!-- 日历 -->
+  <div class="mt-4 overflow-hidden rounded-[24px] border border-white/80 bg-white shadow-[0_28px_60px_-40px_rgba(72,56,40,.45)]">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#F2ECE2] px-4 py-3.5 sm:px-5">
+      <div class="flex items-center gap-3">
+        <button id="prevBtn" class="grid h-8 w-8 place-items-center rounded-full border border-[#E9E2D6] text-[13px] text-sub transition hover:border-[#DCCBB8] hover:bg-[#FBF7F1]">‹</button>
+        <div class="min-w-[108px] text-center font-serif text-[15px] font-semibold text-ink" id="monthLabel">2026年12月</div>
+        <button id="nextBtn" class="grid h-8 w-8 place-items-center rounded-full border border-[#E9E2D6] text-[13px] text-sub transition hover:border-[#DCCBB8] hover:bg-[#FBF7F1]">›</button>
+        <button id="todayBtn" class="ml-1 rounded-full border border-[#E9E2D6] px-2.5 py-1 text-[11px] text-muted transition hover:border-[#DCCBB8] hover:text-ink">今天</button>
+      </div>
+      <div id="calHint" class="text-[11px] text-[#A79E93]">点某一天，在下面记加班或调休</div>
+    </div>
+
+    <div class="cal-grid border-b border-[#F5F0E7] bg-[#FCFAF6]">
+      <div class="cal-weekday">一</div><div class="cal-weekday">二</div><div class="cal-weekday">三</div>
+      <div class="cal-weekday">四</div><div class="cal-weekday">五</div><div class="cal-weekday">六</div>
+      <div class="cal-weekday">日</div>
+    </div>
+
+    <div id="calBody"></div>
+  </div>
+
+  <!-- 当天记录面板 -->
+  <div id="dayPanel" class="mt-4 hidden rounded-[22px] border border-white/80 bg-white p-4 shadow-[0_18px_40px_-30px_rgba(72,56,40,.35)] sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="grid h-9 w-9 place-items-center rounded-[11px] bg-[#FBF3E6] text-[13px] font-semibold text-[#A98442]" id="panelDay">1</span>
+        <div>
+          <div class="text-[13.5px] font-semibold text-ink" id="panelDate">12月1日</div>
+          <div class="mt-0.5 text-[11px] text-muted" id="panelSum">当天合计 0 小时</div>
+        </div>
+      </div>
+      <button id="panelClose" class="text-[11.5px] text-muted transition hover:text-ink">关闭</button>
+    </div>
+
+    <div id="panelList" class="mt-3 space-y-1.5"></div>
+
+    <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-dashed border-[#F0EAE0] pt-3">
+      <div class="flex items-center gap-1 rounded-[10px] bg-[#F7F4EE] p-1">
+        <button class="seg rounded-[8px] px-2.5 py-1 text-[11.5px] font-medium" data-type="ot">加班</button>
+        <button class="seg rounded-[8px] px-2.5 py-1 text-[11.5px] font-medium" data-type="off">调休</button>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="minusHalf" class="grid h-9 w-9 place-items-center rounded-[10px] border border-[#E9E2D6] text-[15px] text-sub transition hover:bg-[#FBF7F1]">−</button>
+        <input id="hoursInput" type="text" inputmode="decimal" value="2" class="h-9 w-[64px] rounded-[10px] border border-[#E9E2D6] bg-white text-center text-[13px] font-medium text-ink outline-none focus:border-[#C07A4E]" />
+        <button id="plusHalf" class="grid h-9 w-9 place-items-center rounded-[10px] border border-[#E9E2D6] text-[15px] text-sub transition hover:bg-[#FBF7F1]">+</button>
+        <span class="text-[11px] text-muted">小时</span>
+      </div>
+      <button id="saveRec" class="btn-dark h-9 rounded-[10px] px-4 text-[12px] font-medium">记一笔</button>
+    </div>
+  </div>
+
+  <p class="mt-8 text-[11.5px] leading-relaxed text-muted">
+    数据保存在本机浏览器（localStorage），刷新不丢失。课程长条点一下可以改名称和日期。
+  </p>
+</main>
+
+<div id="modalRoot"></div>
+
+<script>
+  var KEY = 'wb.work.v1';
+  var COLORS = ['#7C8FA8', '#A2703F', '#6B62A0', '#4F8595', '#8A6E52', '#7E9B6E'];
+
+  var state = load();
+  var view = 'attend';
+  var cursor = new Date();
+  cursor.setDate(1);
+  var selDate = null;
+  var recType = 'ot';
+
+  function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function num(n) { var v = Number(n); return isFinite(v) ? v : 0; }
+  function iso(d) {
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function parseISO(s) {
+    var p = String(s).split('-');
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+  function fmtH(n) {
+    var v = Math.round(num(n) * 10) / 10;
+    return (v % 1 === 0 ? String(v) : v.toFixed(1));
+  }
+
+  function seed() {
+    var t = new Date();
+    var y = t.getFullYear(), m = t.getMonth();
+    var mk = function (d) { return y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + d).slice(-2); };
+    return {
+      base: 8.5,
+      records: [
+        { id: uid(), date: mk(3), type: 'off', hours: 2 },
+        { id: uid(), date: mk(5), type: 'ot', hours: 3 },
+        { id: uid(), date: mk(9), type: 'ot', hours: 2 },
+        { id: uid(), date: mk(12), type: 'off', hours: 0.5 }
+      ],
+      courses: [
+        { id: uid(), name: '示例课程 A', start: mk(1), end: mk(2), color: 0 },
+        { id: uid(), name: '示例课程 B', start: mk(16), end: mk(19), color: 1 }
+      ]
+    };
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var d = JSON.parse(raw);
+        if (d && Array.isArray(d.records) && Array.isArray(d.courses)) {
+          d.base = num(d.base);
+          return d;
+        }
+      }
+    } catch (e) {}
+    return seed();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    try {
+      var out = {
+        remain: remainHours(),
+        courses: state.courses.length,
+        next: nextCourse()
+      };
+      localStorage.setItem('wb.work.summary', JSON.stringify(out));
+    } catch (e) {}
+  }
+
+  function remainHours() {
+    var r = num(state.base);
+    state.records.forEach(function (x) {
+      if (x.type === 'ot') r += num(x.hours);
+      else r -= num(x.hours);
+    });
+    return Math.round(r * 10) / 10;
+  }
+  function nextCourse() {
+    var today = iso(new Date());
+    var list = state.courses.filter(function (c) { return c.end >= today; })
+      .sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    return list.length ? { name: list[0].name, start: list[0].start } : null;
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderStats() {
+    document.getElementById('statRemain').textContent = fmtH(remainHours());
+    var y = cursor.getFullYear(), m = cursor.getMonth();
+    var ot = 0, off = 0;
+    state.records.forEach(function (r) {
+      var d = parseISO(r.date);
+      if (d.getFullYear() === y && d.getMonth() === m) {
+        if (r.type === 'ot') ot += num(r.hours); else off += num(r.hours);
+      }
+    });
+    document.getElementById('statOt').textContent = fmtH(ot);
+    document.getElementById('statOff').textContent = fmtH(off);
+
+    var cn = 0;
+    var mStart = new Date(y, m, 1), mEnd = new Date(y, m + 1, 0);
+    state.courses.forEach(function (c) {
+      var s = parseISO(c.start), e = parseISO(c.end);
+      if (s <= mEnd && e >= mStart) cn += 1;
+    });
+    document.getElementById('statCourse').textContent = cn;
+    document.getElementById('monthLabel').textContent = y + '年' + (m + 1) + '月';
+  }
+
+  function chipsFor(dateStr) {
+    var list = state.records.filter(function (r) { return r.date === dateStr; });
+    if (!list.length) return '';
+    var html = '';
+    list.slice(0, 2).forEach(function (r) {
+      var cls = r.type === 'ot' ? 'chip-ot' : 'chip-off';
+      var sign = r.type === 'ot' ? '+' : '−';
+      html += '<span class="chip ' + cls + '">' + sign + fmtH(r.hours) + 'h</span>';
+    });
+    if (list.length > 2) html += '<span class="chip chip-more">还有 ' + (list.length - 2) + ' 条</span>';
+    return html;
+  }
+
+  function buildWeeks() {
+    var y = cursor.getFullYear(), m = cursor.getMonth();
+    var first = new Date(y, m, 1);
+    var offset = (first.getDay() + 6) % 7;
+    var start = new Date(y, m, 1 - offset);
+
+    var weeks = [];
+    var d = new Date(start);
+    var todayStr = iso(new Date());
+    var totalDays = new Date(y, m + 1, 0).getDate();
+    var weekCount = Math.ceil((offset + totalDays) / 7);
+    for (var w = 0; w < weekCount; w++) {
+      var days = [];
+      for (var i = 0; i < 7; i++) {
+        days.push({
+          date: new Date(d),
+          key: iso(d),
+          inMonth: d.getMonth() === m,
+          today: iso(d) === todayStr,
+          weekend: (d.getDay() === 0 || d.getDay() === 6)
+        });
+        d.setDate(d.getDate() + 1);
+      }
+      weeks.push(days);
+    }
+    return weeks;
+  }
+
+  function coursesForWeek(days) {
+    var weekStart = days[0].key, weekEnd = days[6].key;
+    return state.courses.filter(function (c) {
+      return c.start <= weekEnd && c.end >= weekStart;
+    }).sort(function (a, b) {
+      return a.start < b.start ? -1 : (a.start > b.start ? 1 : 0);
+    });
+  }
+
+  function renderCalendar() {
+    var weeks = buildWeeks();
+    var body = document.getElementById('calBody');
+    var html = '';
+
+    weeks.forEach(function (days, wi) {
+      html += '<div class="week"><div class="cal-grid">';
+      days.forEach(function (d, di) {
+        var cls = 'day';
+        if (!d.inMonth) cls += ' out';
+        if (d.today) cls += ' today';
+        if (d.weekend) cls += ' weekend';
+        if (selDate === d.key) cls += ' sel';
+        html += '<div class="' + cls + '" data-date="' + d.key + '" data-col="' + di + '">';
+        html += '<span class="dnum">' + d.date.getDate() + '</span>';
+        if (view === 'attend') { var ck = chipsFor(d.key); if (ck) html += '<div class="chips">' + ck + '</div>'; }
+        html += '</div>';
+      });
+      html += '</div>';
+
+      if (view === 'course') {
+        var laneRows = [];
+        var laneBusy = [];
+        coursesForWeek(days).forEach(function (c) {
+          var st = c.start > days[0].key ? c.start : days[0].key;
+          var en = c.end < days[6].key ? c.end : days[6].key;
+          var si = days.findIndex(function (x) { return x.key === st; });
+          var ei = days.findIndex(function (x) { return x.key === en; });
+          if (si < 0) si = 0;
+          if (ei < 0) ei = 6;
+
+          var lane = 0;
+          while (laneBusy[lane] !== undefined && laneBusy[lane] >= si) lane++;
+          laneBusy[lane] = ei;
+
+          if (!laneRows[lane]) laneRows[lane] = [];
+          laneRows[lane].push({ si: si, span: ei - si + 1, c: c });
+        });
+
+        var laneHtml = '';
+        laneRows.forEach(function (row) {
+          laneHtml += '<div class="lane-row">';
+          row.forEach(function (it) {
+            var color = COLORS[(it.c.color || 0) % COLORS.length];
+            laneHtml += '<div class="course-bar" data-cid="' + it.c.id + '" ' +
+              'style="grid-column:' + (it.si + 1) + ' / span ' + it.span + ';background:' + color + '">' +
+                '<span class="cname">' + esc(it.c.name) + '</span>' +
+              '</div>';
+          });
+          laneHtml += '</div>';
+        });
+
+        if (laneHtml) {
+          html += '<div class="lane-layer" data-week="' + wi + '">' + laneHtml + '</div>';
+        }
+      }
+
+      html += '</div>';
+    });
+
+    body.innerHTML = html;
+
+    if (view === 'course') {
+      weeks.forEach(function (days, wi) {
+        var layer = body.querySelector('.lane-layer[data-week="' + wi + '"]');
+        var weekEl = body.querySelectorAll('.week')[wi];
+        if (!weekEl) return;
+        var lanes = layer ? layer.children.length : 0;
+        var need = 30 + lanes * 22 + 6;
+        Array.prototype.forEach.call(weekEl.querySelectorAll('.day'), function (d) {
+          d.style.minHeight = Math.max(96, need) + 'px';
+        });
+      });
+    }
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function renderPanel() {
+    var panel = document.getElementById('dayPanel');
+    if (!selDate || view !== 'attend') { panel.classList.add('hidden'); return; }
+    panel.classList.remove('hidden');
+
+    var d = parseISO(selDate);
+    document.getElementById('panelDay').textContent = d.getDate();
+    document.getElementById('panelDate').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 · 周' + '一二三四五六日'[d.getDay() === 0 ? 6 : d.getDay() - 1];
+
+    var list = state.records.filter(function (r) { return r.date === selDate; });
+    var sum = 0;
+    list.forEach(function (r) { sum += (r.type === 'ot' ? 1 : -1) * num(r.hours); });
+    document.getElementById('panelSum').textContent = '当天合计 ' + (sum >= 0 ? '+' : '') + fmtH(sum) + ' 小时';
+
+    var html = '';
+    if (!list.length) {
+      html = '<div class="rounded-[10px] bg-[#FBFAF6] px-3 py-2.5 text-[11.5px] text-[#A79E93]">这天还没有记录</div>';
+    } else {
+      list.forEach(function (r) {
+        var isOt = r.type === 'ot';
+        html += '<div class="flex items-center justify-between rounded-[10px] border border-[#F2ECE2] px-3 py-2">' +
+          '<div class="flex items-center gap-2">' +
+            '<span class="rounded-full px-2 py-[2px] text-[10px] font-medium ' + (isOt ? 'bg-[#EDF5EC] text-[#4F7A4A]' : 'bg-[#FBEDE8] text-[#B4574A]') + '">' + (isOt ? '加班' : '调休') + '</span>' +
+            '<span class="text-[12.5px] font-medium text-ink">' + (isOt ? '+' : '−') + fmtH(r.hours) + ' 小时</span>' +
+          '</div>' +
+          '<button data-del="' + r.id + '" class="text-[11px] text-[#B0A69A] transition hover:text-[#C0503F]">删除</button>' +
+        '</div>';
+      });
+    }
+    document.getElementById('panelList').innerHTML = html;
+
+    Array.prototype.forEach.call(document.querySelectorAll('#panelList [data-del]'), function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-del');
+        state.records = state.records.filter(function (x) { return x.id !== id; });
+        save(); renderAll();
+      };
+    });
+  }
+
+  function renderAll() {
+    renderStats();
+    renderCalendar();
+    renderPanel();
+    var hint = document.getElementById('calHint');
+    hint.textContent = view === 'attend' ? '点某一天，在下面记加班或调休' : '点某天新建课程；点长条可修改';
+    document.getElementById('addCourseBtn').classList.toggle('hidden', view !== 'course');
+    document.getElementById('baseBtn').classList.toggle('hidden', view !== 'attend');
+  }
+
+  /* ---------- 交互：日历点击 ---------- */
+  document.getElementById('calBody').addEventListener('click', function (e) {
+    var bar = e.target.closest('.course-bar');
+    if (bar) { openCourseModal(bar.getAttribute('data-cid')); return; }
+
+    var day = e.target.closest('.day');
+    if (!day) return;
+    var key = day.getAttribute('data-date');
+
+    if (view === 'attend') {
+      selDate = key;
+      renderAll();
+      setTimeout(function () {
+        document.getElementById('dayPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 30);
+    } else {
+      openCourseModal(null, key);
+    }
+  });
+
+  /* ---------- 分段切换 ---------- */
+  var segType = 'ot';
+  function paintSeg() {
+    Array.prototype.forEach.call(document.querySelectorAll('.seg'), function (b) {
+      var on = b.getAttribute('data-type') === segType;
+      b.classList.toggle('bg-white', on);
+      b.classList.toggle('text-ink', on);
+      b.classList.toggle('shadow-sm', on);
+      b.classList.toggle('text-muted', !on);
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.seg'), function (b) {
+    b.addEventListener('click', function () { segType = b.getAttribute('data-type'); paintSeg(); });
+  });
+
+  document.getElementById('minusHalf').onclick = function () {
+    var el = document.getElementById('hoursInput');
+    var v = Math.max(0.5, num(el.value) - 0.5);
+    el.value = fmtH(v);
+  };
+  document.getElementById('plusHalf').onclick = function () {
+    var el = document.getElementById('hoursInput');
+    el.value = fmtH(num(el.value) + 0.5);
+  };
+  document.getElementById('hoursInput').addEventListener('input', function () {
+    this.value = this.value.replace(/[^\d.]/g, '');
+  });
+
+  document.getElementById('saveRec').onclick = function () {
+    if (!selDate) return;
+    var input = document.getElementById('hoursInput');
+    var v = num(input.value);
+    if (!v || v <= 0 || Math.round(v * 2) !== v * 2) {
+      input.classList.add('shake');
+      setTimeout(function () { input.classList.remove('shake'); }, 900);
+      input.focus();
+      return;
+    }
+    state.records.push({ id: uid(), date: selDate, type: segType, hours: v });
+    save(); renderAll();
+  };
+
+  document.getElementById('panelClose').onclick = function () {
+    selDate = null; renderAll();
+  };
+
+  /* ---------- 日历导航 ---------- */
+  document.getElementById('prevBtn').onclick = function () {
+    cursor.setMonth(cursor.getMonth() - 1); renderAll();
+  };
+  document.getElementById('nextBtn').onclick = function () {
+    cursor.setMonth(cursor.getMonth() + 1); renderAll();
+  };
+  document.getElementById('todayBtn').onclick = function () {
+    cursor = new Date(); cursor.setDate(1); selDate = iso(new Date()); renderAll();
+  };
+
+  /* ---------- 视图切换 ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      view = b.getAttribute('data-view');
+      if (view !== 'attend') selDate = null;
+      renderAll();
+    });
+  });
+
+  /* ---------- 初始调休 ---------- */
+  document.getElementById('baseBtn').onclick = function () {
+    openModal(
+      '设初始调休',
+      '<label class="mb-1.5 block text-[11.5px] text-muted">入职以来累计的调休余额（小时）</label>' +
+      '<input id="baseField" class="field" inputmode="decimal" value="' + fmtH(state.base) + '" />' +
+      '<p class="mt-2 text-[11px] text-[#A79E93]">剩余调休 = 初始值 + 加班 − 调休</p>',
+      function () {
+        var el = document.getElementById('baseField');
+        var v = num(el.value);
+        if (Math.round(v * 2) !== v * 2) {
+          el.classList.add('shake');
+          setTimeout(function () { el.classList.remove('shake'); }, 900);
+          return false;
+        }
+        state.base = v; save(); renderAll(); return true;
+      },
+      '保存'
+    );
+  };
+
+  /* ---------- 课程弹窗 ---------- */
+  function openCourseModal(cid, dateKey) {
+    var editing = !!cid;
+    var c = null;
+    if (editing) {
+      for (var i = 0; i < state.courses.length; i++) if (state.courses[i].id === cid) c = state.courses[i];
+      if (!c) return;
+    }
+    var s = editing ? c.start : (dateKey || iso(new Date()));
+    var e = editing ? c.end : (dateKey || iso(new Date()));
+
+    var body =
+      '<label class="mb-1.5 block text-[11.5px] text-muted">课程名称</label>' +
+      '<input id="cName" class="field" placeholder="例如 周末集训营" value="' + (editing ? esc(c.name) : '') + '" />' +
+      '<div class="mt-3 grid grid-cols-2 gap-2">' +
+        '<div><label class="mb-1.5 block text-[11.5px] text-muted">开始</label><input id="cStart" type="date" class="field" value="' + s + '" /></div>' +
+        '<div><label class="mb-1.5 block text-[11.5px] text-muted">结束</label><input id="cEnd" type="date" class="field" value="' + e + '" /></div>' +
+      '</div>' +
+      '<div class="mt-3"><label class="mb-1.5 block text-[11.5px] text-muted">颜色</label><div id="cColors" class="flex gap-2"></div></div>' +
+      (editing ? '<button id="cDel" class="mt-3 text-[11.5px] text-[#B0A69A] transition hover:text-[#C0503F]">删除这门课</button>' : '');
+
+    var colorIdx = editing ? (c.color || 0) : 0;
+
+    openModal(editing ? '修改课程' : '新增课程', body, function () {
+      var name = document.getElementById('cName').value.trim();
+      var st = document.getElementById('cStart').value;
+      var en = document.getElementById('cEnd').value;
+      if (!name) { document.getElementById('cName').classList.add('shake'); setTimeout(function(){document.getElementById('cName').classList.remove('shake');},900); return false; }
+      if (!st || !en) return false;
+      if (st > en) { var t = st; st = en; en = t; }
+      if (editing) {
+        c.name = name; c.start = st; c.end = en; c.color = colorIdx;
+      } else {
+        state.courses.push({ id: uid(), name: name, start: st, end: en, color: colorIdx });
+      }
+      save(); renderAll(); return true;
+    }, editing ? '保存' : '创建');
+
+    setTimeout(function () {
+      var box = document.getElementById('cColors');
+      if (!box) return;
+      COLORS.forEach(function (col, i) {
+        var b = document.createElement('button');
+        b.className = 'h-6 w-6 rounded-full ring-offset-2 transition';
+        b.style.background = col;
+        if (i === colorIdx) b.style.boxShadow = '0 0 0 2px #fff, 0 0 0 4px ' + col;
+        b.onclick = function () {
+          colorIdx = i;
+          Array.prototype.forEach.call(box.children, function (x) { x.style.boxShadow = 'none'; });
+          b.style.boxShadow = '0 0 0 2px #fff, 0 0 0 4px ' + col;
+        };
+        box.appendChild(b);
+      });
+      var del = document.getElementById('cDel');
+      if (del) del.onclick = function () {
+        state.courses = state.courses.filter(function (x) { return x.id !== c.id; });
+        save(); renderAll(); closeModal();
+      };
+    }, 10);
+  }
+
+  document.getElementById('addCourseBtn').onclick = function () { openCourseModal(null, null); };
+
+  /* ---------- 通用弹窗 ---------- */
+  var modalCb = null;
+  function openModal(title, bodyHtml, onOk, okText) {
+    var root = document.getElementById('modalRoot');
+    root.innerHTML =
+      '<div class="modal-mask" id="mask">' +
+        '<div class="modal-card">' +
+          '<div class="flex items-center justify-between">' +
+            '<h3 class="font-serif text-[16px] font-semibold text-ink">' + esc(title) + '</h3>' +
+            '<button id="mClose" class="text-[13px] text-muted transition hover:text-ink">✕</button>' +
+          '</div>' +
+          '<div class="mt-4">' + bodyHtml + '</div>' +
+          '<div class="mt-5 flex items-center justify-end gap-2">' +
+            '<button id="mCancel" class="btn-ghost h-9 rounded-[10px] px-4 text-[12px] font-medium">取消</button>' +
+            '<button id="mOk" class="btn-dark h-9 rounded-[10px] px-4 text-[12px] font-medium">' + (okText || '确定') + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    modalCb = onOk;
+    document.getElementById('mClose').onclick = closeModal;
+    document.getElementById('mCancel').onclick = closeModal;
+    document.getElementById('mask').onclick = function (e) { if (e.target.id === 'mask') closeModal(); };
+    document.getElementById('mOk').onclick = function () {
+      if (modalCb && modalCb() !== false) closeModal();
+    };
+  }
+  function closeModal() {
+    document.getElementById('modalRoot').innerHTML = '';
+    modalCb = null;
+  }
+
+  if (location.hash === '#course') {
+    view = 'course';
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (x) { x.classList.remove('active'); });
+    var cb = document.querySelector('#tabs .tab[data-view="course"]');
+    if (cb) cb.classList.add('active');
+  }
+
+  save();
+  paintSeg();
+  renderAll();
+</script>
+
+</body>
+</html>

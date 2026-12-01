@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>工作台 · 今日入口</title>
+
+
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/tailwind.css">
+<style>
+  html { scroll-behavior: smooth; }
+  body { background-color:#F7F4EE; color:#2B2621; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+
+  /* 背景色晕 */
+  .bg-wash {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(64% 54% at 6% 0%,   rgba(249,214,178,0.82) 0%, rgba(250,222,190,0) 74%),
+      radial-gradient(58% 48% at 97% 4%,  rgba(236,220,246,0.62) 0%, rgba(240,226,246,0) 76%),
+      radial-gradient(66% 54% at 50% 106%, rgba(248,226,210,0.66) 0%, rgba(248,230,218,0) 76%),
+      linear-gradient(172deg, #FAF6EF 0%, #F6F0E7 52%, #F3EDE4 100%);
+  }
+  .bg-wash::after {
+    content:''; position:absolute; inset:0; opacity:.30; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.16'/%3E%3C/svg%3E");
+  }
+
+  ::selection { background: rgba(192,122,78,.18); }
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-thumb { background:#DED7CB; border-radius:999px; border:3px solid #F7F4EE; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  .no-bar::-webkit-scrollbar { display:none; }
+  .no-bar { -ms-overflow-style:none; scrollbar-width:none; }
+
+  /* 线性图标统一描边（已升级为实心图标） */
+  .icon { fill: currentColor; stroke: none; }
+  .icon-wrap {
+    display:grid; place-items:center; width:42px; height:42px; border-radius:13px;
+    background: var(--tint); color: var(--ink);
+    transition: transform .38s cubic-bezier(.2,.8,.2,1), background .38s;
+  }
+
+  /* 推送条 + 自动轮播高亮 */
+  .bar { position:relative; transition: transform .4s cubic-bezier(.2,.8,.2,1), box-shadow .4s, background .4s; }
+  .bar:hover { transform: translateX(3px); box-shadow: 0 26px 46px -30px rgba(72,56,40,.42); }
+  .bar::before {
+    content:''; position:absolute; left:0; top:50%; height:0; width:2px; border-radius:2px;
+    background:#C07A4E; transform:translateY(-50%); opacity:0; transition:height .45s, opacity .45s;
+  }
+  .bar.is-focus { background:#FFFCF7; box-shadow: 0 24px 48px -32px rgba(72,56,40,.45), 0 0 0 1px rgba(192,122,78,.16); }
+  .bar.is-focus::before { height:20px; opacity:1; }
+
+  .pulse-dot { position:relative; }
+  .pulse-dot::after {
+    content:''; position:absolute; inset:0; border-radius:999px; background:currentColor;
+    opacity:.5; animation: ping 2.2s cubic-bezier(0,0,.2,1) infinite;
+  }
+  @keyframes ping { 0%{transform:scale(1);opacity:.5} 70%,100%{transform:scale(2.6);opacity:0} }
+
+  /* Tab */
+  .tab { color:#948A80; transition: color .25s, background .25s, box-shadow .25s; }
+  .tab:hover { color:#2B2621; background:rgba(255,255,255,.92); }
+  .tab .n { color:#B9B1A6; transition:color .25s; }
+  .tab.active { background:#2B2621; color:#F7F4EE; box-shadow:0 14px 26px -14px rgba(43,38,33,.75); }
+  .tab.active .n { color:rgba(247,244,238,.55); }
+
+  /* 卡片 */
+  .card {
+    animation: rise .6s cubic-bezier(.2,.8,.2,1) backwards;
+    animation-delay: calc(var(--i, 0) * 38ms);
+    transition: transform .38s cubic-bezier(.2,.8,.2,1), box-shadow .38s, border-color .38s;
+  }
+  @keyframes rise { from{opacity:0;transform:translateY(14px) scale(.985)} to{opacity:1;transform:translateY(0) scale(1)} }
+  .card:hover { transform: translateY(-5px); border-color: rgba(192,122,78,.22); }
+  .card:hover .icon-wrap { transform: scale(1.06); background: #fff; box-shadow: 0 6px 16px -8px rgba(72,56,40,.3); }
+  .card .arrow { opacity:0; transform:translate(-3px,3px); transition:opacity .3s, transform .3s; }
+  .card:hover .arrow { opacity:1; transform:translate(0,0); }
+
+  .tag { background:var(--tint); color:var(--ink); }
+  .tag-neutral { background:#F4F1EA; color:#948A80; }
+  .tag-hot { background:#FBEFE4; color:#B5733F; }
+
+  /* ===================== 高级感重构 · 精确参数覆盖 ===================== */
+
+  /* 1 · Tab 栏 */
+  #tabs {
+    background-color: #ffffff;
+    border-radius: 999px;
+    padding: 6px 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    border-color: rgba(255, 255, 255, 0.9);
+  }
+  #tabs .tab { background: transparent; color: #948A80; }
+  #tabs .tab:hover { background: rgba(246, 242, 236, 0.9); color: #2B2621; }
+  #tabs .tab.active { background-color: #1a1a1a; color: #ffffff; box-shadow: none; }
+  #tabs .tab.active .n { color: rgba(255, 255, 255, 0.65); }
+
+  /* 2 · 卡片 */
+  #grid .card {
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
+    transition: all 0.3s ease;
+  }
+  #grid .card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.08);
+  }
+
+  /* 3 · 图标毛玻璃 */
+  .icon-wrap {
+    background: rgba(255, 255, 255, 0.5);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .card:hover .icon-wrap {
+    background: rgba(255, 255, 255, 0.5);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  /* 4 · 推送卡 */
+  #bars .bar {
+    background-color: rgba(255, 255, 255, 0.65);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  #bars .bar.is-focus {
+    background-color: rgba(255, 255, 255, 0.65);
+    box-shadow: 0 0 0 1px rgba(192, 122, 78, 0.18), 0 12px 26px -20px rgba(72, 56, 40, 0.35);
+  }
+
+  /* 5 · 双城分隔线：已在天气卡片 HTML 内实现 */
+
+  /* ---------- 卡片管理 ---------- */
+  #grid .card { position:relative; }
+  #grid .card[data-gone="1"] { display:none !important; }
+  .card-del {
+    display:none; position:absolute; top:-9px; right:-9px; z-index:5;
+    width:24px; height:24px; border-radius:50%; background:#fff; border:1px solid #EADFD2;
+    color:#A79E93; font-size:13px; line-height:1; place-items:center;
+    box-shadow:0 4px 10px -6px rgba(72,56,40,.4);
+  }
+  .card-del:hover { background:#FBEDEA; border-color:#E7C6BE; color:#C0503F; }
+  body.editing .card-del { display:grid; }
+  body.editing .card .arrow { display:none; }
+  body.editing #grid .card { outline:1.5px dashed rgba(192,122,78,.4); outline-offset:2px; }
+  body.editing #grid .card h3 { cursor:text; }
+  body.editing #grid .card h3:focus { outline:none; background:#FDF7EE; box-shadow:0 0 0 3px rgba(192,122,78,.14); border-radius:4px; }
+
+  #addCard {
+    display:none; min-height:176px; border-radius:24px; border:1.5px dashed #DCCBB8;
+    background:rgba(255,255,255,.6); color:#A79E93; align-items:center; justify-content:center;
+    flex-direction:column; gap:6px; transition:all .25s;
+  }
+  body.editing #addCard { display:flex; }
+  #addCard:hover { border-color:#C07A4E; background:#FDF8F1; color:#8A6E52; }
+  #addCard .plus { font-size:22px; line-height:1; }
+
+  .cm-mask {
+    position:fixed; inset:0; z-index:80; background:rgba(43,38,33,.28);
+    backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; padding:20px;
+  }
+  .cm-card {
+    width:100%; max-width:440px; background:#fff; border-radius:20px; padding:20px;
+    box-shadow:0 40px 80px -40px rgba(72,56,40,.5);
+    animation:cmPop .22s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes cmPop { from{opacity:0; transform:translateY(8px) scale(.98)} to{opacity:1; transform:none} }
+  .cm-field {
+    width:100%; height:38px; border-radius:10px; border:1px solid #E9E2D6; background:#FBF9F5;
+    padding:0 11px; font-size:13px; color:#2B2621; outline:none; transition:all .2s;
+  }
+  .cm-field:focus { border-color:#C07A4E; background:#fff; box-shadow:0 0 0 3px rgba(192,122,78,.09); }
+  .cm-field::placeholder { color:#B6ADA3; }
+  .cm-ico {
+    width:34px; height:34px; border-radius:10px; border:1px solid #EDE7DD; background:#FBF9F5;
+    display:grid; place-items:center; color:#6E655B; transition:all .18s;
+  }
+  .cm-ico:hover { border-color:#DCCBB8; background:#fff; }
+  .cm-ico.on { background:#2B2621; border-color:#2B2621; color:#fff; }
+  .cm-shake { border-color:#E0A79B !important; background:#FFF7F5 !important; }
+
+  /* ===== 主题：暖米 / 紫粉 ===== */
+  body {
+    --wash1: rgba(249,214,178,.82) 0%, rgba(249,214,178,0) 74%;
+    --wash2: rgba(236,220,246,.62) 0%, rgba(236,220,246,0) 76%;
+    --wash3: rgba(248,226,210,.66) 0%, rgba(248,226,210,0) 76%;
+    --wash-base: linear-gradient(172deg, #FAF6EF 0%, #F6F0E7 52%, #F3EDE4 100%);
+    --hero-a: #FFFBF4; --hero-b: #FAF4EA; --hero-c: #F4EDE3;
+    --hero-glow1: #FFE7CE; --hero-glow2: #E6EDF9;
+    --glass-line: rgba(255,255,255,.74);
+    --art-a: 255,194,150;
+    --art-b: 198,152,242;
+  }
+  body.theme-rose {
+    --wash1: rgba(206,178,242,.80) 0%, rgba(206,178,242,0) 74%;
+    --wash2: rgba(246,186,206,.60) 0%, rgba(246,186,206,0) 76%;
+    --wash3: rgba(230,204,246,.70) 0%, rgba(230,204,246,0) 76%;
+    --wash-base: linear-gradient(172deg, #F8F3FC 0%, #F5EDF8 52%, #F6ECF1 100%);
+    --hero-a: #FBF7FF; --hero-b: #F7F1FA; --hero-c: #F5EEF3;
+    --hero-glow1: #E8DBFB; --hero-glow2: #FBE0EA;
+    --art-a: 198,170,246;
+    --art-b: 246,180,204;
+  }
+
+  .bg-wash {
+    background:
+      radial-gradient(64% 54% at 6% 0%, var(--wash1)),
+      radial-gradient(58% 48% at 97% 4%, var(--wash2)),
+      radial-gradient(66% 54% at 50% 106%, var(--wash3)),
+      var(--wash-base);
+  }
+
+  .hero-glow-a { background: var(--hero-glow1); }
+  .hero-glow-b { background: var(--hero-glow2); }
+
+  .hero-panel {
+    background-image: linear-gradient(135deg, var(--hero-a) 0%, var(--hero-b) 48%, var(--hero-c) 100%) !important;
+    border-color: var(--glass-line) !important;
+    transition: background-image .4s ease;
+  }
+
+  /* 切换器：两个小色点，默认很轻，悬停才亮 */
+  .theme-toggle {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 7px; border-radius: 999px;
+    border: 1px solid rgba(43,38,33,.10);
+    background: rgba(255,255,255,.45);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    opacity: .5; cursor: pointer;
+    transition: opacity .25s, border-color .25s, background .25s;
+  }
+  .theme-toggle:hover { opacity: 1; border-color: rgba(43,38,33,.18); background: rgba(255,255,255,.7); }
+  .tdot {
+    width: 9px; height: 9px; border-radius: 50%;
+    opacity: .45; transition: transform .25s, opacity .25s, box-shadow .25s;
+  }
+  .tdot-warm { background: linear-gradient(135deg, #EFD5B0, #DDB681); box-shadow: inset 0 0 0 1px rgba(150,110,60,.12); }
+  .tdot-rose { background: linear-gradient(135deg, #CDBBEF, #E9B0C4); box-shadow: inset 0 0 0 1px rgba(120,80,140,.12); }
+  body.theme-warm .tdot-warm,
+  body.theme-rose .tdot-rose {
+    opacity: 1; transform: scale(1.18);
+    box-shadow: 0 0 0 1.5px rgba(255,255,255,.95), 0 1px 4px rgba(60,45,35,.18);
+  }
+
+  /* ===== 毛玻璃卡片（暖调） ===== */
+  #grid .card {
+    background:
+      linear-gradient(165deg,
+        rgba(255,255,255,.78) 0%,
+        rgba(255,255,255,.56) 44%,
+        rgba(255,255,255,.46) 100%) !important;
+    border: 1px solid rgba(255,255,255,.74) !important;
+    border-radius: 22px !important;
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    backdrop-filter: blur(22px) saturate(165%);
+    box-shadow:
+      0 22px 44px -30px rgba(74,54,74,.42),
+      0 2px 6px -3px rgba(74,54,74,.08),
+      inset 0 1.5px 0 rgba(255,255,255,1),
+      inset 0 -14px 26px -22px rgba(74,54,74,.28) !important;
+  }
+  #grid .card:hover {
+    box-shadow:
+      0 30px 56px -30px rgba(74,54,74,.5),
+      0 4px 10px -4px rgba(74,54,74,.12),
+      inset 0 1.5px 0 rgba(255,255,255,1),
+      inset 0 -14px 26px -22px rgba(74,54,74,.3) !important;
+  }
+
+  /* 标签跟着玻璃走 */
+  .tag,
+  .tag-neutral {
+    background: rgba(255,255,255,.55) !important;
+    border: 1px solid rgba(255,255,255,.85);
+    color: #5C544C !important;
+  }
+
+  /* Tab 栏一起玻璃化 */
+  #tabs {
+    background: rgba(255,255,255,.58) !important;
+    border: 1px solid rgba(255,255,255,.8) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: 0 14px 34px -26px rgba(74,54,74,.5), inset 0 1px 0 rgba(255,255,255,.9) !important;
+  }
+  #tabs .tab.active {
+    background: #2B2621;
+    color: #F7F4EE;
+    box-shadow: 0 10px 20px -12px rgba(43,38,33,.6);
+  }
+
+  /* 编辑态虚线框在玻璃上更明显 */
+  body.editing #grid .card { outline-color: rgba(192,122,78,.5); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card, .pulse-dot::after { animation:none !important; }
+    html { scroll-behavior:auto; }
+  }
+
+  /* ============ 强制覆盖（置于样式表最底部） ============ */
+  /* 1. Tab 栏：实体包裹感 */
+  #tabs {
+    background-color: #ffffff !important;
+    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.02) !important;
+    border: 1px solid rgba(255, 255, 255, 0.9) !important;
+    padding: 6px 10px !important;
+  }
+  /* 2. 所有卡片：强悬浮感与真实阴影 */
+  #grid .card {
+    box-shadow: 0 20px 40px -20px rgba(72, 56, 40, 0.15), 0 2px 8px -2px rgba(72, 56, 40, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+    transition: transform 0.3s ease, box-shadow 0.3s ease !important;
+  }
+  #grid .card:hover {
+    transform: translateY(-6px) !important;
+    box-shadow: 0 30px 60px -25px rgba(72, 56, 40, 0.25), 0 4px 12px -4px rgba(72, 56, 40, 0.1) !important;
+  }
+  /* 3. 图标：真·毛玻璃（搭配高光） */
+  .icon-wrap {
+    background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.4) 100%) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    border: 1px solid rgba(255, 255, 255, 1) !important;
+    box-shadow: 0 4px 12px -4px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,1) !important;
+  }
+  /* 4. 顶部三个推送卡片：半透明融合 */
+  #bars .bar {
+    background-color: rgba(255, 255, 255, 0.55) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+  }
+  /* 5. 天气双城：分隔线已改到卡片 HTML 内（inline style），此处不再需要 margin 强推 */
+
+  /* ===================== 视觉升级 v2 · 焦点与质感 ===================== */
+
+  /* 图标：实心双色 + 饱和底座 */
+  .icon-wrap {
+    background: var(--ink) !important;
+    color: #ffffff !important;
+    border: 0 !important;
+    border-radius: 14px !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow:
+      0 10px 22px -12px color-mix(in srgb, var(--ink) 70%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.28),
+      inset 0 -8px 16px -12px rgba(0,0,0,.35) !important;
+  }
+  #grid .card .icon { width: 18px !important; height: 18px !important; }
+  #grid .card:has(.card-head) .icon-wrap .icon { width: 20px !important; height: 20px !important; }
+  .card:hover .icon-wrap {
+    background: var(--ink) !important;
+    transform: translateY(-1px) scale(1.04);
+    box-shadow:
+      0 14px 26px -12px color-mix(in srgb, var(--ink) 80%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.32),
+      inset 0 -8px 16px -12px rgba(0,0,0,.35) !important;
+  }
+
+  /* 顶部三条推送的图标底座 */
+  #bars .bar > span:first-child {
+    border-radius: 12px !important;
+    border: 0 !important;
+  }
+  #bars .bar:nth-child(1) > span:first-child { background:#B4574A !important; color:#fff !important; }
+  #bars .bar:nth-child(2) > span:first-child { background:#2E4260 !important; color:#fff !important; }
+  #bars .bar:nth-child(3) > span:first-child { background:#A98442 !important; color:#fff !important; }
+
+  /* 卡片视觉头部（影音娱乐 / 开发项目） */
+  #grid .card:has(.card-head) {
+    padding-top: 0 !important;
+    overflow: hidden !important;
+  }
+  .card-head {
+    position: relative;
+    height: 52px;
+    margin: -1px -20px 0;
+    border-radius: 23px 23px 0 0;
+    background:
+      radial-gradient(130% 150% at 100% 0%,
+        color-mix(in srgb, var(--ink) 14%, transparent) 0%,
+        transparent 58%),
+      linear-gradient(135deg, #FBF6EC 0%, #EFE3D0 100%);
+    box-shadow: inset 0 -1px 0 rgba(90,70,45,.06);
+    overflow: hidden;
+  }
+  .card-head::before {
+    content:''; position:absolute; inset:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.40) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.40) 1px, transparent 1px);
+    background-size: 13px 13px;
+    -webkit-mask-image: radial-gradient(120% 100% at 20% 0%, #000 25%, transparent 85%);
+    mask-image: radial-gradient(120% 100% at 20% 0%, #000 25%, transparent 85%);
+  }
+  .card-head::after {
+    content:''; position:absolute; right:-30px; top:-42px;
+    width:130px; height:130px; border-radius:999px;
+    background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.45), rgba(255,255,255,0) 70%);
+  }
+  #grid .card:has(.card-head) > .flex.items-start.justify-between {
+    margin-top: -24px !important;
+    justify-content: center !important;
+    position: relative;
+    z-index: 2;
+  }
+  #grid .card:has(.card-head) .arrow {
+    display: none !important;
+  }
+  #grid .card:has(.card-head) > .flex.items-start.justify-between > span:not(.icon-wrap):not(.arrow) {
+    position: absolute; top: 13px; right: 13px; z-index: 3;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 2px 6px -3px rgba(90,70,45,.25);
+  }
+  #grid .card:has(.card-head) .icon-wrap {
+    width: 42px !important; height: 42px !important;
+    border: 3px solid #ffffff !important;
+    border-radius: 13px !important;
+    box-shadow: 0 9px 18px -11px rgba(60,44,28,.34) !important;
+    transform: none !important;
+  }
+
+  /* ===== 简约版：去掉色带，图标回到左上 ===== */
+  #grid .card { border-radius: 20px !important; }
+  #grid .card h3 { margin-top: 13px !important; }
+  .card-head { display: none !important; }
+  #grid .card:has(.card-head) {
+    padding-top: 20px !important;
+    overflow: hidden !important;
+  }
+  #grid .card:has(.card-head) > .flex.items-start.justify-between {
+    margin-top: 0 !important;
+    justify-content: space-between !important;
+  }
+  #grid .card:has(.card-head) .icon-wrap {
+    width: 36px !important; height: 36px !important;
+    border: 0 !important;
+    border-radius: 11px !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  #grid .card:has(.card-head) .icon-wrap .icon {
+    width: 17px !important; height: 17px !important;
+  }
+  #grid .card:has(.card-head) .arrow {
+    display: block !important;
+    opacity: 0;
+    transition: opacity .3s;
+  }
+  #grid .card:has(.card-head):hover .arrow { opacity: 1; }
+  #grid .card:has(.card-head) > .flex.items-start.justify-between > span:not(.icon-wrap):not(.arrow) {
+    position: static;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  #grid .card:has(.card-head) > .flex.items-start.justify-between > .icon-wrap {
+    box-shadow:
+      0 6px 14px -9px color-mix(in srgb, var(--ink) 60%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.35) !important;
+  }
+
+  /* 描述统一两行，保证卡片等高 */
+  #grid .card > p {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 41px;
+  }
+
+  /* 标签：描边胶囊 + 加粗 */
+  .tag, .tag-neutral, .tag-hot {
+    background: transparent !important;
+    font-weight: 600 !important;
+    letter-spacing: .01em;
+  }
+  .tag {
+    color: var(--ink) !important;
+    border: 1px solid color-mix(in srgb, var(--ink) 38%, transparent) !important;
+  }
+  .tag-neutral {
+    color: #6E655B !important;
+    border: 1px solid rgba(0,0,0,.12) !important;
+  }
+  .tag-hot {
+    color: #B5733F !important;
+    border: 1px solid rgba(181,115,63,.38) !important;
+  }
+
+  /* 文字层级 */
+  #grid .card h3 {
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    letter-spacing: -.01em;
+    color: #241F1B !important;
+  }
+  #grid .card p {
+    color: #574E45 !important;
+    font-size: 12.5px !important;
+    line-height: 1.7 !important;
+  }
+
+  /* Hero 几何插画 */
+  .hero-left { position: relative; }
+  .hero-left > *:not(.hero-art) { position: relative; z-index: 1; }
+  .hero-art {
+    position: absolute; right: 0; top: 50%;
+    transform: translateY(-52%);
+    width: 210px; height: 176px;
+    pointer-events: none; z-index: 0;
+  }
+  .hero-art .shape { position: absolute; }
+
+  .hero-art .dot-a {
+    width: 196px; height: 196px; right: -16px; top: -14px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 34% 30%,
+      rgba(var(--art-a),.42) 0%,
+      rgba(var(--art-a),.24) 36%,
+      rgba(var(--art-a),.08) 62%,
+      rgba(var(--art-a),0) 80%);
+    filter: blur(1.5px);
+  }
+  .hero-art .dot-b {
+    width: 132px; height: 132px; right: 62px; top: 44px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 36% 30%,
+      rgba(var(--art-b),.30) 0%,
+      rgba(var(--art-b),.16) 38%,
+      rgba(var(--art-b),.05) 64%,
+      rgba(var(--art-b),0) 82%);
+    filter: blur(1.5px);
+  }
+
+  .hero-art .screen {
+    right: 34px; top: 24px; width: 104px; height: 72px;
+    border-radius: 13px;
+    border: 1px solid rgba(255,255,255,.80);
+    background: linear-gradient(158deg,
+      rgba(255,255,255,.50) 0%,
+      rgba(255,252,247,.22) 48%,
+      rgba(255,255,255,.08) 100%);
+    box-shadow:
+      0 22px 44px -26px rgba(132,96,64,.5),
+      inset 0 0 0 1px rgba(255,255,255,.45),
+      inset 0 1px 0 rgba(255,255,255,.9);
+    -webkit-backdrop-filter: blur(4px) saturate(120%);
+    backdrop-filter: blur(4px) saturate(120%);
+  }
+  .hero-art .screen::before {
+    content:''; position:absolute; left:50%; bottom:-9px;
+    width:3px; height:9px; margin-left:-1.5px;
+    border-radius:2px; background: rgba(150,120,96,.15);
+  }
+  .hero-art .screen::after {
+    content:''; position:absolute; left:50%; bottom:-12px;
+    width:52px; height:3px; margin-left:-26px;
+    border-radius:3px; background: rgba(150,120,96,.14);
+  }
+
+  @media (max-width: 1023px) {
+    .hero-art { display: none; }
+  }
+</style>
+</head>
+
+<body class="font-sans theme-warm">
+
+<div class="bg-wash"></div>
+
+<!-- 图标库 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5.2" y="5.2" width="13.6" height="13.6" rx="3.4" fill="currentColor"/><rect x="9.4" y="9.4" width="5.2" height="5.2" rx="1.6" fill="rgba(0,0,0,.22)"/><rect x="8.4" y="1.8" width="2.2" height="2.8" rx="1" fill="currentColor"/><rect x="13.4" y="1.8" width="2.2" height="2.8" rx="1" fill="currentColor"/><rect x="8.4" y="19.4" width="2.2" height="2.8" rx="1" fill="currentColor"/><rect x="13.4" y="19.4" width="2.2" height="2.8" rx="1" fill="currentColor"/><rect x="1.8" y="8.4" width="2.8" height="2.2" rx="1" fill="currentColor"/><rect x="1.8" y="13.4" width="2.8" height="2.2" rx="1" fill="currentColor"/><rect x="19.4" y="8.4" width="2.8" height="2.2" rx="1" fill="currentColor"/><rect x="19.4" y="13.4" width="2.8" height="2.2" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M3.2 4.6A2.6 2.6 0 0 1 5.8 2h12.4a2.6 2.6 0 0 1 2.6 2.6v8.2a2.6 2.6 0 0 1-2.6 2.6h-6.1l-4.5 4.3a.9.9 0 0 1-1.6-.7v-3.6h-.2a2.6 2.6 0 0 1-2.6-2.6z" fill="currentColor"/><circle cx="8" cy="10" r="1.5" fill="rgba(0,0,0,.24)"/><circle cx="12" cy="10" r="1.5" fill="rgba(0,0,0,.24)"/><circle cx="16" cy="10" r="1.5" fill="rgba(0,0,0,.24)"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.6 2 5.2 13.2h5L9.6 22l8.9-11.8h-5.2z" fill="currentColor"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><rect x="3.2" y="11.4" width="3.6" height="8.8" rx="1.8" fill="currentColor"/><rect x="10.2" y="3.8" width="3.6" height="16.4" rx="1.8" fill="currentColor"/><rect x="17.2" y="8.6" width="3.6" height="11.6" rx="1.8" fill="currentColor" opacity=".55"/></symbol>
+  <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2.2 8c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 4.2-2.4 6.4 0v3.1c-2.2-2.4-4.2-2.4-6.4 0s-4.4 2.4-6.6 0-4.4-2.4-6.6 0z" fill="currentColor"/><path d="M2.2 14.1c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 4.2-2.4 6.4 0v3.1c-2.2-2.4-4.2-2.4-6.4 0s-4.4 2.4-6.6 0-4.4-2.4-6.6 0z" fill="currentColor" opacity=".5"/></symbol>
+  <symbol id="i-bowl" viewBox="0 0 24 24"><path d="M2.8 11.2h18.4c0 5.2-4.1 8.8-9.2 8.8S2.8 16.4 2.8 11.2z" fill="currentColor"/><ellipse cx="12" cy="10.8" rx="8.4" ry="2.2" fill="rgba(0,0,0,.2)"/><rect x="8.4" y="4.8" width="1.9" height="3.6" rx=".95" fill="currentColor" opacity=".5"/><rect x="13.1" y="3.2" width="1.9" height="4.8" rx=".95" fill="currentColor" opacity=".5"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="2.6" y="5.2" width="18.8" height="14" rx="3.4" fill="currentColor"/><rect x="2.6" y="9.2" width="18.8" height="2.4" fill="rgba(0,0,0,.2)"/><circle cx="17" cy="14.8" r="1.8" fill="rgba(0,0,0,.28)"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.2" r="3.9" fill="currentColor"/><path d="M2.8 19.6c0-3.5 2.8-5.9 6.2-5.9s6.2 2.4 6.2 5.9z" fill="currentColor"/><circle cx="17.4" cy="8.8" r="2.8" fill="currentColor" opacity=".5"/><path d="M15.2 14.4c3.1.2 5.4 2.4 5.6 5.2h-5.4c-.1-2-.7-3.8-1.7-5.2z" fill="currentColor" opacity=".5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.2 5.6a2 2 0 0 1 2-2h4.2l2.2 2.6h7.2a2 2 0 0 1 2 2v10.2a2 2 0 0 1-2 2H5.2a2 2 0 0 1-2-2z" fill="currentColor"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="2.6" y="4.4" width="18.8" height="15.2" rx="3" fill="currentColor"/><rect x="7.2" y="4.4" width="2.3" height="15.2" fill="rgba(0,0,0,.18)"/><rect x="14.5" y="4.4" width="2.3" height="15.2" fill="rgba(0,0,0,.18)"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9.4 5.2a1.7 1.7 0 0 1 2.1.5l7.7-1.6a1.3 1.3 0 0 1 1.5 1.2v9.8a2.7 2.7 0 1 1-2.1-2.6V7.1l-7.6 1.6v6a2.7 2.7 0 1 1-2.1-2.6z" fill="currentColor"/></symbol>
+  <symbol id="i-headphone" viewBox="0 0 24 24"><path d="M4.2 13.8v-1.5a7.8 7.8 0 0 1 15.6 0v1.5h-2.8v-1.5a5 5 0 0 0-10 0v1.5z" fill="currentColor"/><rect x="2.2" y="12.4" width="5.2" height="7.8" rx="2.6" fill="currentColor"/><rect x="16.6" y="12.4" width="5.2" height="7.8" rx="2.6" fill="currentColor"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="2.8" y="4.4" width="18.4" height="15.2" rx="3" fill="currentColor"/><circle cx="8.6" cy="9.8" r="1.9" fill="rgba(0,0,0,.24)"/><path d="M4.2 17.8 9.6 12.2l3.7 3.3 3.1-2.7 3.2 2.8v.6a1.8 1.8 0 0 1-1.8 1.8H5.8a1.8 1.8 0 0 1-1.8-1.8z" fill="rgba(0,0,0,.24)"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" fill="currentColor"/><path d="M10.1 8.3 15.7 12l-5.6 3.7z" fill="rgba(0,0,0,.26)"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="2.8" y="3.8" width="18.4" height="7.2" rx="2.2" fill="currentColor"/><rect x="2.8" y="13" width="18.4" height="7.2" rx="2.2" fill="currentColor"/><circle cx="6.6" cy="7.4" r="1.35" fill="rgba(0,0,0,.26)"/><circle cx="6.6" cy="16.6" r="1.35" fill="rgba(0,0,0,.26)"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M10.8 3.2h2.4v8.2l2.7-2.7 1.7 1.7-5.6 5.6-5.6-5.6 1.7-1.7 2.7 2.7z" fill="currentColor"/><rect x="4.6" y="17.2" width="14.8" height="3.2" rx="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M10.3 2.6 12.1 7.5 17 9.3l-4.9 1.8-1.8 4.9-1.8-4.9-4.9-1.8 4.9-1.8z" fill="currentColor"/><path d="M18 14.1 18.9 16.5 21.3 17.4 18.9 18.3 18 20.7 17.1 18.3 14.7 17.4 17.1 16.5z" fill="currentColor" opacity=".55"/></symbol>
+  <symbol id="i-gamepad" viewBox="0 0 24 24"><rect x="2.4" y="7" width="19.2" height="10.4" rx="5.2" fill="currentColor"/><rect x="6.5" y="10.1" width="1.9" height="4.6" rx=".95" fill="rgba(0,0,0,.24)"/><rect x="5" y="11.5" width="4.9" height="1.9" rx=".95" fill="rgba(0,0,0,.24)"/><circle cx="15.6" cy="11.1" r="1.25" fill="rgba(0,0,0,.24)"/><circle cx="17.9" cy="13.5" r="1.25" fill="rgba(0,0,0,.24)"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 2.6 20.4 7.2v9.6L12 21.4 3.6 16.8V7.2z" fill="currentColor"/><path d="M12 2.6 20.4 7.2 12 11.8 3.6 7.2z" fill="rgba(0,0,0,.2)"/><path d="M12 11.8v9.6l8.4-4.6V7.2z" fill="rgba(0,0,0,.1)"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><rect x="2.8" y="10.2" width="2.6" height="3.8" rx="1.3" fill="currentColor"/><rect x="7.2" y="6.6" width="2.6" height="11" rx="1.3" fill="currentColor"/><rect x="11.6" y="3.6" width="2.6" height="16.8" rx="1.3" fill="currentColor"/><rect x="16" y="7.8" width="2.6" height="8.6" rx="1.3" fill="currentColor"/><rect x="20.4" y="10.2" width="1.8" height="3.8" rx=".9" fill="currentColor" opacity=".55"/></symbol>
+  <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6.4" cy="5.8" r="2.9" fill="currentColor"/><circle cx="6.4" cy="18.2" r="2.9" fill="currentColor"/><circle cx="17.6" cy="8.8" r="2.9" fill="currentColor"/><rect x="5.1" y="8.2" width="2.6" height="7.6" rx="1.3" fill="currentColor"/><rect x="8" y="7.5" width="6.7" height="2.6" rx="1.3" fill="currentColor" opacity=".55"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6.2 2.6h7.6l5.2 5.2v13.6a2 2 0 0 1-2 2H6.2a2 2 0 0 1-2-2V4.6a2 2 0 0 1 2-2z" fill="currentColor"/><path d="M13.8 2.6v5.4h5.2z" fill="rgba(0,0,0,.22)"/><rect x="7.4" y="11.8" width="9.2" height="1.9" rx=".95" fill="rgba(0,0,0,.22)"/><rect x="7.4" y="15.4" width="6.2" height="1.9" rx=".95" fill="rgba(0,0,0,.22)"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M9.2 4.6 10.5 2.6h3l1.3 2H18a3 3 0 0 1 3 3v9.2a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7.6a3 3 0 0 1 3-3z" fill="currentColor"/><circle cx="12" cy="12.8" r="3.8" fill="rgba(0,0,0,.26)"/><circle cx="12" cy="12.8" r="1.7" fill="currentColor" opacity=".85"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" fill="currentColor"/><path d="M15.9 8.1 13.6 13.6 8.1 15.9 10.4 10.4z" fill="rgba(0,0,0,.28)"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2.8 21 7.6 12 12.4 3 7.6z" fill="currentColor"/><path d="M3 12.1 12 16.9l9-4.8v3L12 19.9 3 15.1z" fill="currentColor" opacity=".55"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4" fill="currentColor"/><path d="M11.05 6.1h1.9v5.9l4.6 2.65-1 1.7-5.5-3.2z" fill="rgba(0,0,0,.34)"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4.4" width="18" height="16.6" rx="2.8" fill="currentColor"/><path d="M3 7.2a2.8 2.8 0 0 1 2.8-2.8h12.4A2.8 2.8 0 0 1 21 7.2v1.6H3z" fill="rgba(0,0,0,.3)"/><rect x="6.6" y="11.4" width="3.4" height="2.6" rx=".8" fill="rgba(0,0,0,.3)"/><rect x="11.3" y="11.4" width="3.4" height="2.6" rx=".8" fill="rgba(0,0,0,.3)"/><rect x="16" y="11.4" width="2.2" height="2.6" rx=".8" fill="rgba(0,0,0,.3)"/><rect x="6.6" y="15.7" width="3.4" height="2.6" rx=".8" fill="rgba(0,0,0,.3)"/><rect x="11.3" y="15.7" width="3.4" height="2.6" rx=".8" fill="rgba(0,0,0,.3)"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.7" fill="currentColor"/><g fill="currentColor"><rect x="11" y="1.4" width="2" height="3.2" rx="1"/><rect x="11" y="19.4" width="2" height="3.2" rx="1"/><rect x="1.4" y="11" width="3.2" height="2" rx="1"/><rect x="19.4" y="11" width="3.2" height="2" rx="1"/><rect x="11" y="1.4" width="2" height="3.2" rx="1" transform="rotate(45 12 12)"/><rect x="11" y="1.4" width="2" height="3.2" rx="1" transform="rotate(135 12 12)"/><rect x="11" y="1.4" width="2" height="3.2" rx="1" transform="rotate(225 12 12)"/><rect x="11" y="1.4" width="2" height="3.2" rx="1" transform="rotate(315 12 12)"/></g></symbol>
+</svg>
+
+<main class="relative z-10 mx-auto w-full max-w-[1440px] px-6 py-9 sm:px-8 lg:px-12 lg:py-12">
+
+  <!-- ============================ HERO ============================ -->
+  <div class="hero-panel relative overflow-hidden rounded-[32px] border border-white/70 bg-gradient-to-br from-[#FFFBF4] via-[#FAF4EA] to-[#F4EDE3] p-5 shadow-[0_50px_90px_-60px_rgba(72,56,40,.55)] sm:p-6 lg:p-8">
+    <!-- 区块内光晕 -->
+    <div class="hero-glow-a pointer-events-none absolute -left-24 -top-28 h-64 w-64 rounded-full opacity-70 blur-3xl"></div>
+    <div class="hero-glow-b pointer-events-none absolute -bottom-32 right-0 h-72 w-72 rounded-full opacity-60 blur-3xl"></div>
+    <div class="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/90"></div>
+
+    <section class="relative grid grid-cols-1 items-stretch gap-5 lg:min-h-[232px] lg:grid-cols-12 lg:gap-6">
+
+    <div class="hero-left flex flex-col justify-center lg:col-span-4">
+      <!-- 抽象几何插画位 -->
+      <div class="hero-art" aria-hidden="true">
+        <span class="shape dot-a"></span>
+        <span class="shape dot-b"></span>
+      </div>
+      <div class="flex items-center gap-2.5 text-[10.5px] font-medium uppercase tracking-[0.30em] text-muted">
+        <span class="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-sage text-sage"></span>
+        Workbench · 本地入口
+      </div>
+      <h1 class="mt-6 font-serif text-[28px] font-semibold leading-[1.22] tracking-[-0.01em] text-ink sm:text-[34px] lg:text-[34px] xl:text-[44px]">
+        早安，<br /><span class="whitespace-nowrap">今天也要好好练。</span>
+      </h1>
+      <p class="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+        <span id="todayLabel">11月30日</span>
+        <span class="h-3 w-px bg-line"></span>
+        <span>距离目标还有</span>
+        <span id="daysLeft" class="font-serif text-[22px] font-semibold leading-none text-clay">31</span>
+        <span>天</span>
+      </p>
+    </div>
+
+    <!-- 推送条：三等分撑满，与天气组件底部齐平 -->
+    <div id="bars" class="flex h-full flex-col justify-between gap-2.5 lg:col-span-4">
+      <a href="http://your-nas.local:8322" target="_blank" rel="noopener"
+         class="bar flex min-h-[60px] flex-1 items-center gap-3 rounded-[18px] border border-white/70 bg-white px-3.5 py-2.5 shadow-soft">
+        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-[#FAECEC] text-[#B06A62]">
+          <svg class="icon h-[18px] w-[18px]"><use href="#i-pulse"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-[12px] font-semibold text-ink">健康简报</span>
+          <span class="mt-1 block truncate text-[10px] leading-[1.45] text-muted">睡眠 6h21m · 热量缺口 300 kcal</span>
+          <span class="block truncate text-[10px] leading-[1.45] text-muted">体重 77.2kg · 体脂 24.1%</span>
+        </span>
+        <span class="shrink-0 rounded-full bg-[#F0F5EE] px-2 py-[3px] text-[9.5px] font-medium text-sage">正常</span>
+      </a>
+
+      <a href="http://your-nas.local:5666" target="_blank" rel="noopener"
+         class="bar flex min-h-[60px] flex-1 items-center gap-3 rounded-[18px] border border-white/70 bg-white px-3.5 py-2.5 shadow-soft">
+        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-[#EDF1F7] text-[#5B6B7E]">
+          <svg class="icon h-[18px] w-[18px]"><use href="#i-server"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-[12px] font-semibold text-ink">NAS 监控</span>
+          <span class="mt-1 block truncate text-[10px] leading-[1.45] text-muted">存储 68% · 温度 42°C · CPU 23%</span>
+          <span class="block truncate text-[10px] leading-[1.45] text-muted">内存 61% · ↑12.4 ↓3.2 MB/s</span>
+        </span>
+        <span class="shrink-0 rounded-full bg-[#F0F5EE] px-2 py-[3px] text-[9.5px] font-medium text-sage">在线</span>
+      </a>
+
+      <a href="#grid" class="bar flex min-h-[60px] flex-1 items-center gap-3 rounded-[18px] border border-white/70 bg-white px-3.5 py-2.5 shadow-soft">
+        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-[#FBF1DF] text-[#A98442]">
+          <svg class="icon h-[18px] w-[18px]"><use href="#i-folder"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-[12px] font-semibold text-ink">项目进度</span>
+          <span class="mt-1 block truncate text-[10px] leading-[1.45] text-muted">5 个项目 · 进行中 2 · 待验收 1</span>
+          <span class="block truncate text-[10px] leading-[1.45] text-muted">Agent · 课程素材归档 42%（运行中）</span>
+        </span>
+        <span class="shrink-0 font-serif text-[14px] font-semibold text-ink">72%</span>
+      </a>
+    </div>
+
+    <!-- 毛玻璃天气（双城） -->
+    <div class="lg:col-span-4">
+      <div class="relative flex h-full flex-col overflow-hidden rounded-[22px] border border-white/70 bg-white/45 p-4 shadow-glass backdrop-blur-2xl">
+        <div class="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-gradient-to-br from-[#FFE0B8] to-[#FFC6C6] opacity-70 blur-2xl"></div>
+        <div class="pointer-events-none absolute -bottom-14 -left-10 h-28 w-28 rounded-full bg-gradient-to-br from-[#CFE3FF] to-[#E7D8FF] opacity-60 blur-2xl"></div>
+
+        <div class="relative flex items-center justify-between">
+          <span class="text-[10px] font-medium uppercase tracking-[0.22em] text-muted">Weather</span>
+          <span class="rounded-full bg-white/60 px-2 py-[3px] text-[9px] text-muted">双城 · 占位</span>
+        </div>
+
+        <div class="relative mt-2 flex flex-1 items-center">
+          <div class="w-1/2 px-6 text-center">
+            <div class="text-[10.5px] text-muted">北京</div>
+            <div class="mt-1 font-serif text-[30px] font-semibold leading-none tracking-tight text-ink">23<span class="align-top text-[16px]">°</span></div>
+            <div class="mt-1.5 text-[10px] text-sub">晴 · 湿度 48%</div>
+          </div>
+          <div class="w-1/2 px-6 text-center" style="border-left:1px solid rgba(0,0,0,0.08);">
+            <div class="text-[10.5px] text-muted">上海</div>
+            <div class="mt-1 font-serif text-[30px] font-semibold leading-none tracking-tight text-ink">12<span class="align-top text-[16px]">°</span></div>
+            <div class="mt-1.5 text-[10px] text-sub">多云 · 湿度 61%</div>
+          </div>
+        </div>
+
+        <div class="relative mt-3 flex items-center justify-between border-t border-white/60 pt-2 text-[9.5px] text-muted">
+          <span>空气质量 优 / 良</span>
+          <span>09:20 更新</span>
+        </div>
+      </div>
+    </div>
+    </section>
+  </div>
+
+  <!-- ============================ TABS ============================ -->
+  <section class="mt-12 lg:mt-14">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <nav id="tabs"
+           class="no-bar flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-white/70 bg-white/55 p-1.5 backdrop-blur-md">
+        <button class="tab active shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-cat="all">全部 <span class="n text-[10.5px]">24</span></button>
+        <button class="tab shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-cat="ai">AI 助理 <span class="n text-[10.5px]">3</span></button>
+        <button class="tab shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-cat="health">健康管理 <span class="n text-[10.5px]">3</span></button>
+        <button class="tab shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-cat="money">理财记账 <span class="n text-[10.5px]">2</span></button>
+        <button class="tab shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-cat="dev">开发项目 <span class="n text-[10.5px]">5</span></button>
+        <button class="tab shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-cat="media">影音娱乐 <span class="n text-[10.5px]">5</span></button>
+        <button class="tab shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-cat="sys">系统工具 <span class="n text-[10.5px]">3</span></button>
+        <button class="tab shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-cat="game">游戏娱乐 <span class="n text-[10.5px]">2</span></button>
+        <button class="tab shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-cat="create">内容创造 <span class="n text-[10.5px]">1</span></button>
+        <button class="tab shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-cat="work">工作项目 <span class="n text-[10.5px]">0</span></button>
+      </nav>
+
+      <div class="flex items-center gap-3">
+        <p class="text-[12.5px] text-muted">当前显示 <span id="count" class="font-semibold text-ink">26</span> 个入口</p>
+        <button id="editBtn" class="inline-flex min-w-[84px] items-center justify-center gap-1.5 rounded-full border border-[#E9E2D6] bg-white px-3 py-1.5 text-[11.5px] font-medium text-sub transition hover:border-[#DCCBB8] hover:bg-[#FBF7F1] hover:text-ink">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M4 17.3 15.9 5.4l2.7 2.7L6.7 20H4z"/><path d="M17.2 4.1 19 2.3a1.6 1.6 0 0 1 2.3 0l.4.4a1.6 1.6 0 0 1 0 2.3l-1.8 1.8z"/></svg>
+          <span id="editBtnLabel">编辑卡片</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ============================ GRID ============================ -->
+    <div id="grid" class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+
+      <!-- AI 助理 -->
+      <a href="http://your-nas.local:3080" target="_blank" rel="noopener" data-k="k0" data-cat="ai"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:0;--tint:#EDF2FA;--ink:#5B79A0">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-cpu"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">DeepSeek Harness</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">本地大模型调度框架</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">本地服务</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:3080</span>
+        </div>
+      </a>
+
+      <a href="http://your-nas.local:8000" target="_blank" rel="noopener" data-k="k1" data-cat="ai"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:1;--tint:#F0E9FB;--ink:#7A67AE">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-chat"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">SillyTavern（酒馆）</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">角色对话前端，剧本与人格设定的试验场。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">角色扮演</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:8000</span>
+        </div>
+      </a>
+
+      <div data-k="k22" data-cat="ai"
+         class="card relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft"
+         style="--i:2;--tint:#FBF0DC;--ink:#A8802F">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-bolt"/></svg></span>
+          <span class="flex items-center gap-1.5 rounded-full bg-[#EEF4EC] px-2.5 py-[3px] text-[10px] font-medium text-sage">
+            <span class="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-sage text-sage"></span>
+            运行中
+          </span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">任务调度面板</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">NAS 内置任务面板，当前 3 个任务在跑。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">本地服务</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">状态正常</span>
+        </div>
+      </div>
+
+      <!-- 健康管理 -->
+      <a href="http://your-nas.local:8322" target="_blank" rel="noopener" data-k="k2" data-cat="health"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:3;--tint:#EDF5EC;--ink:#5E8A5E">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-pulse"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">训练总览</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">每日训练打卡、体测曲线与阶段目标一览。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag-hot rounded-full px-2.5 py-[3px] text-[10px] font-medium">每日必练</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:8322</span>
+        </div>
+      </a>
+
+      <a href="http://your-nas.local:8322/workout" target="_blank" rel="noopener" data-k="k3" data-cat="health"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:4;--tint:#EAF2F6;--ink:#4E7C95">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-waves"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">每日跟练</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">今天的跟练课程与节奏安排，点开直接开练。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag-hot rounded-full px-2.5 py-[3px] text-[10px] font-medium">每日必练</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:8322/workout</span>
+        </div>
+      </a>
+
+      <!-- 饮食档案：三个数据小方块 -->
+      <div data-k="k23" data-cat="health"
+           class="card relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft"
+           style="--i:5;--tint:#F1F4E4;--ink:#7C8442">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-bowl"/></svg></span>
+          <span class="rounded-full bg-[#F1F4E4] px-2.5 py-[3px] text-[10px] font-medium text-[#7C8442]">记录中</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">饮食档案</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">今日已记录三餐 + 一次加餐。</p>
+        <div class="mt-auto grid grid-cols-3 gap-1.5 pt-4 text-center">
+          <div class="rounded-[13px] bg-[#F7F4EE] py-2">
+            <div class="font-serif text-[15px] font-semibold leading-none text-ink">1850</div>
+            <div class="mt-1 text-[9.5px] text-muted">千卡</div>
+          </div>
+          <div class="rounded-[13px] bg-[#F7F4EE] py-2">
+            <div class="font-serif text-[15px] font-semibold leading-none text-ink">130<span class="text-[10px]">g</span></div>
+            <div class="mt-1 text-[9.5px] text-muted">蛋白质</div>
+          </div>
+          <div class="rounded-[13px] bg-[#F7F4EE] py-2">
+            <div class="font-serif text-[15px] font-semibold leading-none text-ink">210<span class="text-[10px]">g</span></div>
+            <div class="mt-1 text-[9.5px] text-muted">碳水</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 理财记账 -->
+      <a href="http://your-nas.local:7777" target="_blank" rel="noopener" data-k="k4" data-cat="money"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:6;--tint:#FBF2DE;--ink:#A87C34">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-wallet"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">记账本</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">收支流水、月度预算与分类占比看板。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">记账</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:7777</span>
+        </div>
+      </a>
+
+      <!-- 人情往来 · 欠款本（整卡跳转 debt.html） -->
+      <a href="debt.html" data-k="k5" data-cat="money"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:7;--tint:#FBEDEA;--ink:#B4574A">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-users"/></svg></span>
+          <span id="debtTotalTag" class="rounded-full bg-[#FBEDEA] px-2.5 py-[3px] text-[10px] font-medium text-[#B4574A]">待收 ¥700</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">人情往来 · 欠款本</h3>
+        <p id="debtList" class="mt-1.5 text-[12px] leading-[1.7] text-muted">
+          张三 <span class="font-medium text-[#C0503F]">¥500</span> · 李四 <span class="font-medium text-[#C0503F]">¥200</span>
+        </p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">待收</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">管理欠款 →</span>
+        </div>
+      </a>
+
+      <!-- 开发项目 -->
+      <a href="https://github.com/your-name/wechat-teleprompter" target="_blank" rel="noopener" data-k="k6" data-cat="dev"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:8;--tint:#EDEAFA;--ink:#6C5FA8">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-doc"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">提词器小程序</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">提词器工具，字号与翻页节奏可调。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">私有仓库</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">GitHub</span>
+        </div>
+      </a>
+
+      <a href="https://github.com/your-name/elder-food-camera" target="_blank" rel="noopener" data-k="k7" data-cat="dev"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:9;--tint:#F1E9FB;--ink:#7A5FB0">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-camera"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">菜谱相机</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">拍照识别食材，直接给出做法。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">私有仓库</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">GitHub</span>
+        </div>
+      </a>
+
+      <a href="https://github.com/your-name/mingli-offline-app" target="_blank" rel="noopener" data-k="k8" data-cat="dev"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:10;--tint:#EDF0F4;--ink:#5F6B7A">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-compass"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">离线命理排盘</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">离线排盘与格局推演，数据不出本机。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">私有仓库</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">GitHub</span>
+        </div>
+      </a>
+
+      <a href="https://gitee.com/your-name/skills-library" target="_blank" rel="noopener" data-k="k9" data-cat="dev"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:11;--tint:#FBF0E2;--ink:#A2703F">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-git"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">Gitee 技能库</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">沉淀的提示词与技能包，按项目分目录归档。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">代码仓库</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">Gitee</span>
+        </div>
+      </a>
+
+      <a href="https://github.com/your-name/overlay-studio-macaron" target="_blank" rel="noopener" data-k="k10" data-cat="dev"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:12;--tint:#EFEDF7;--ink:#6B62A0">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-layers"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">字幕工作台</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">贴片与字幕的轻量工作台。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">私有仓库</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">GitHub</span>
+        </div>
+      </a>
+
+      <!-- 影音娱乐 -->
+      <a href="http://your-nas.local:5666/v/" target="_blank" rel="noopener" data-k="k11" data-cat="media"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:8;--tint:#FBEDEA;--ink:#B0655A">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-film"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">媒体中心</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">影音资料库，海报墙与播放进度自动同步。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">影视</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:5666/v/</span>
+        </div>
+      </a>
+
+      <a href="http://your-nas.local:5666/music/" target="_blank" rel="noopener" data-k="k12" data-cat="media"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:9;--tint:#EAF3F6;--ink:#4F8595">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-music"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">音乐库</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">本地曲库在线播放，专辑与歌单按标签整理。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">音乐</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:5666/music/</span>
+        </div>
+      </a>
+
+      <a href="http://your-nas.local:4000" target="_blank" rel="noopener" data-k="k13" data-cat="media"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:10;--tint:#EFEDF7;--ink:#6B62A0">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-headphone"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">在线电台</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">在线电台，随时开一档专注背景音。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">音乐</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:4000</span>
+        </div>
+      </a>
+
+      <a href="http://your-nas.local:5666" target="_blank" rel="noopener" data-k="k14" data-cat="media"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:11;--tint:#F7F0E4;--ink:#A88643">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-image"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">相册备份</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">照片自动备份，按时间线与人脸聚类浏览。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">相册</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:5666</span>
+        </div>
+      </a>
+
+      <a href="http://your-nas.local:5666" target="_blank" rel="noopener" data-k="k15" data-cat="media"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:12;--tint:#EDF0F4;--ink:#5F6B7A">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-play"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">本地播放器</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">轻量播放器，拖入文件即可开播。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">播放器</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:5666</span>
+        </div>
+      </a>
+
+      <!-- 系统工具 -->
+      <a href="http://your-nas.local:5666" target="_blank" rel="noopener" data-k="k16" data-cat="sys"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:13;--tint:#EDF0F4;--ink:#5F6B7A">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-server"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">存储管理</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">存储、用户与权限管理的统一入口。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">系统</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:5666</span>
+        </div>
+      </a>
+
+      <a href="http://your-nas.local:8085" target="_blank" rel="noopener" data-k="k17" data-cat="sys"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:14;--tint:#EAF1EF;--ink:#4E7C74">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-download"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">qBittorrent</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">下载任务队列与做种状态，一屏看全。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">下载</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:8085</span>
+        </div>
+      </a>
+
+      <a href="http://your-nas.local:5666" target="_blank" rel="noopener" data-k="k18" data-cat="sys"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:15;--tint:#F7EDF0;--ink:#A65F7A">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-sparkles"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">系统清理</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">垃圾扫描、缓存清理与磁盘空间回收。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">维护</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:5666</span>
+        </div>
+      </a>
+
+      <!-- 游戏娱乐 -->
+      <a href="http://your-nas.local:8787" target="_blank" rel="noopener" data-k="k19" data-cat="game"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:16;--tint:#F3EEF7;--ink:#8A63A0">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-gamepad"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">桌面小游戏</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">桌面小游戏合集，工作间隙放空五分钟。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">休闲</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:8787</span>
+        </div>
+      </a>
+
+      <a href="http://your-nas.local:3001" target="_blank" rel="noopener" data-k="k20" data-cat="game"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:17;--tint:#F6EEE8;--ink:#A26F4C">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-box"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">游戏服务器</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">服务器启停、备份与在线人数管理。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">游戏服</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:3001</span>
+        </div>
+      </a>
+
+      <!-- 内容创造 -->
+      <a href="http://your-nas.local:8689" target="_blank" rel="noopener" data-k="k21" data-cat="create"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:18;--tint:#F1E9FB;--ink:#7A5FB0">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-wave"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">AI 歌单</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">按情绪与场景生成歌单，一键推送到音乐库。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">内容创造</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">:8689</span>
+        </div>
+      </a>
+
+
+      <!-- 工作项目 · 考勤与课程 -->
+      <a href="work.html" target="_blank" rel="noopener" data-cat="work" data-k="attendance"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:24;--tint:#EAF2F6;--ink:#4E7C95">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-clock"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">考勤情况</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">加班与调休按天记，当前剩余 <span data-stat="remain" class="font-medium text-ink">11</span> 小时。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">调休余额</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">日历</span>
+        </div>
+      </a>
+
+      <a href="work.html#course" target="_blank" rel="noopener" data-cat="work" data-k="courses"
+         class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift"
+         style="--i:25;--tint:#F5EEE3;--ink:#A2703F">
+        <div class="card-head"></div>
+        <div class="flex items-start justify-between">
+          <span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#i-cal"/></svg></span>
+          <span class="arrow text-[15px] text-muted">↗</span>
+        </div>
+        <h3 class="mt-4 text-[14.5px] font-semibold text-ink">课程情况</h3>
+        <p class="mt-1.5 text-[12px] leading-[1.7] text-muted">课程按日期铺在日历上，跨天自动连成一条。</p>
+        <div class="mt-auto flex flex-wrap gap-1.5 pt-4">
+          <span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">排期</span>
+          <span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">日历</span>
+        </div>
+      </a>
+
+      <button id="addCard" type="button">
+        <span class="plus">+</span>
+        <span class="text-[12px] font-medium">新建卡片</span>
+      </button>
+
+      <div id="gridEmpty" class="hidden rounded-[24px] border border-dashed border-[#E2D9CC] bg-white/50 px-6 py-14 text-center sm:col-span-2 lg:col-span-3 xl:col-span-4">
+        <p class="font-serif text-[15px] text-sub"><span data-role="empty-cat">这个分类</span> · 暂无入口</p>
+        <p class="mt-1.5 text-[11.5px] text-[#B0A69A]">往里加一张卡片就会自动出现，不用改别的地方</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="mt-14 flex flex-col items-start justify-between gap-3 border-t border-line/80 pt-7 text-[13px] text-sub sm:flex-row sm:items-center">
+    <p>示例站点 · 所有入口均指向 <span class="font-medium text-ink">your-nas.local</span></p>
+    <p class="flex items-center gap-2">
+      <button id="wipeData" type="button" title="清除浏览器里保存的全部本地数据"
+        style="border:1px solid rgba(120,110,100,.35);border-radius:999px;padding:3px 11px;font-size:12px;line-height:1.5;color:#8a7f74;background:transparent;cursor:pointer"
+        onclick="wipeAllLocalData()">清空本地数据</button>
+      <button id="themeToggle" type="button" class="theme-toggle" title="切换配色：暖米 / 紫粉" aria-label="切换配色">
+        <span class="tdot tdot-warm"></span>
+        <span class="tdot tdot-rose"></span>
+      </button>
+      <span class="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-sage text-sage"></span>
+      本地运行 · <span id="clock" class="tabular-nums">14:05</span>
+    </p>
+  </footer>
+</main>
+
+<script>
+  /* 一键清空本机浏览器里保存的全部数据（台账 / 课程 / 卡片 / 配色） */
+  function wipeAllLocalData() {
+    if (!confirm('确定清空全部本地数据？\n\n台账、课程记录、入口卡片、配色偏好都会删除，无法恢复。')) return;
+    try {
+      var keys = [];
+      for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+      keys.forEach(function (k) { localStorage.removeItem(k); });
+      sessionStorage.clear();
+    } catch (e) {}
+    location.reload();
+  }
+
+  /* 日期 / 倒计时 */
+  (function () {
+    var TARGET = new Date('2026-12-31T00:00:00+08:00');
+    var now = new Date();
+    var t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var days = Math.ceil((TARGET - t) / 86400000);
+    document.getElementById('todayLabel').textContent = (now.getMonth() + 1) + '月' + now.getDate() + '日';
+    document.getElementById('daysLeft').textContent = days > 0 ? days : 0;
+    document.getElementById('clock').textContent =
+      ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+  })();
+
+  /* Tab 筛选 + 数量自动统计（卡片可动态增删，一律实时查询） */
+  var WB = (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('#tabs .tab'));
+    var counter = document.getElementById('count');
+    var curCat = 'all';
+
+    function allCards() {
+      return Array.prototype.slice.call(document.querySelectorAll('#grid .card:not([data-gone="1"])'));
+    }
+
+    function refreshCounts() {
+      var cs = allCards();
+      tabs.forEach(function (tab) {
+        var cat = tab.dataset.cat;
+        var n = cat === 'all' ? cs.length : cs.filter(function (c) { return c.dataset.cat === cat; }).length;
+        var el = tab.querySelector('.n');
+        if (el) el.textContent = n;
+      });
+    }
+
+    function filter(cat) {
+      curCat = cat;
+      var shown = 0;
+      allCards().forEach(function (card) {
+        if (cat === 'all' || card.dataset.cat === cat) {
+          shown += 1;
+          card.classList.remove('hidden');
+          card.style.setProperty('--i', shown);
+          card.style.animation = 'none';
+          void card.offsetWidth;
+          card.style.animation = '';
+        } else {
+          card.classList.add('hidden');
+        }
+      });
+      counter.textContent = shown;
+
+      var emp = document.getElementById('gridEmpty');
+      if (emp) {
+        var isEdit = document.body.classList.contains('editing');
+        emp.classList.toggle('hidden', shown > 0 || isEdit);
+        var lb = emp.querySelector('[data-role="empty-cat"]');
+        var cur = tabs.filter(function (b) { return b.classList.contains('active'); })[0];
+        if (lb && cur) lb.textContent = cur.textContent.trim().replace(/\s*\d+$/, '');
+      }
+    }
+
+    function refresh() {
+      refreshCounts();
+      filter(curCat);
+    }
+
+    tabs.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        tabs.forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        filter(btn.dataset.cat);
+      });
+    });
+
+    allCards().forEach(function (c, i) { c.style.setProperty('--i', i); });
+    refresh();
+
+    return { refresh: refresh, filter: filter, cards: allCards, tabs: tabs, cur: function () { return curCat; } };
+  })();
+
+  /* 推送条自动轮播高亮 */
+  (function () {
+    var bars = Array.prototype.slice.call(document.querySelectorAll('#bars .bar'));
+    if (!bars.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var i = 0;
+    bars[0].classList.add('is-focus');
+    setInterval(function () {
+      bars[i].classList.remove('is-focus');
+      i = (i + 1) % bars.length;
+      bars[i].classList.add('is-focus');
+    }, 4200);
+  })();
+
+  /* ============ 卡片管理：改名 / 删除 / 新建 ============ */
+  (function () {
+    var KEY = 'wb.cards.v1';
+    var store = loadStore();
+
+    var ICONS = ['i-cpu','i-chat','i-bolt','i-pulse','i-bowl','i-wallet','i-users','i-folder','i-film','i-music',
+                 'i-headphone','i-image','i-play','i-server','i-download','i-sparkles','i-gamepad','i-box',
+                 'i-wave','i-git','i-doc','i-camera','i-compass','i-layers','i-clock','i-cal'];
+    var TINTS = [
+      { tint:'#EAF2F6', ink:'#4E7C95' }, { tint:'#F0E9FB', ink:'#7A67AE' },
+      { tint:'#FBF0E2', ink:'#A2703F' }, { tint:'#EDF5EC', ink:'#5E8A5E' },
+      { tint:'#FBEDEA', ink:'#B0655A' }, { tint:'#F1E9FB', ink:'#7A5FB0' },
+      { tint:'#EDF0F4', ink:'#5F6B7A' }, { tint:'#F7F0E4', ink:'#A88643' }
+    ];
+
+    function loadStore() {
+      try {
+        var raw = localStorage.getItem(KEY);
+        if (raw) {
+          var d = JSON.parse(raw);
+          return {
+            overrides: (d && d.overrides) || {},
+            custom: (d && Array.isArray(d.custom)) ? d.custom : []
+          };
+        }
+      } catch (e) {}
+      return { overrides: {}, custom: [] };
+    }
+    function persist() {
+      try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+    }
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+      });
+    }
+    function grid() { return document.getElementById('grid'); }
+    function addCardEl() { return document.getElementById('addCard'); }
+
+    /* 1 应用改名与隐藏 */
+    function applyOverrides() {
+      Array.prototype.forEach.call(grid().querySelectorAll('.card[data-k]'), function (card) {
+        var k = card.getAttribute('data-k');
+        var ov = store.overrides[k];
+        if (!ov) return;
+        if (ov.name) {
+          var h = card.querySelector('h3');
+          if (h) h.textContent = ov.name;
+        }
+        if (ov.hidden) card.setAttribute('data-gone', '1');
+      });
+    }
+
+    /* 2 渲染自定义卡片 */
+    function customHtml(item, idx) {
+      var col = TINTS[(item.color || 0) % TINTS.length];
+      var ico = ICONS.indexOf(item.icon) >= 0 ? item.icon : 'i-sparkles';
+      var catLabel = ({ ai:'AI 助理', health:'健康管理', money:'理财记账', dev:'开发项目', media:'影音娱乐',
+                        sys:'系统工具', game:'游戏娱乐', create:'内容创造', work:'工作项目' })[item.cat] || '自定义';
+      return '<a href="' + esc(item.href || '#') + '" target="_blank" rel="noopener" data-k="' + item.id + '" data-cat="' + item.cat + '" data-custom="1" ' +
+        'class="card group relative flex min-h-[176px] flex-col rounded-[24px] border border-white/80 bg-white p-5 shadow-soft hover:shadow-lift" ' +
+        'style="--i:' + idx + ';--tint:' + col.tint + ';--ink:' + col.ink + '">' +
+          '<div class="card-head"></div>' +
+          '<div class="flex items-start justify-between">' +
+            '<span class="icon-wrap"><svg class="icon h-[22px] w-[22px]"><use href="#' + ico + '"/></svg></span>' +
+            '<span class="arrow text-[15px] text-muted">↗</span>' +
+          '</div>' +
+          '<h3 class="mt-4 text-[14.5px] font-semibold text-ink">' + esc(item.title) + '</h3>' +
+          '<p class="mt-1.5 text-[12px] leading-[1.7] text-muted">' + esc(item.desc || '') + '</p>' +
+          '<div class="mt-auto flex flex-wrap gap-1.5 pt-4">' +
+            '<span class="tag rounded-full px-2.5 py-[3px] text-[10px] font-medium">' + esc(catLabel) + '</span>' +
+            '<span class="tag-neutral rounded-full px-2.5 py-[3px] text-[10px] font-medium">自定义</span>' +
+          '</div>' +
+        '</a>';
+    }
+
+    function renderCustom() {
+      Array.prototype.forEach.call(grid().querySelectorAll('.card[data-custom="1"]'), function (n) { n.remove(); });
+      var host = addCardEl();
+      var base = grid().querySelectorAll('.card').length;
+      store.custom.forEach(function (item, i) {
+        host.insertAdjacentHTML('beforebegin', customHtml(item, base + i));
+      });
+    }
+
+    /* 3 删除按钮注入 */
+    function injectDel() {
+      Array.prototype.forEach.call(grid().querySelectorAll('.card'), function (card) {
+        if (card.querySelector('.card-del')) return;
+        var b = document.createElement('button');
+        b.className = 'card-del';
+        b.type = 'button';
+        b.textContent = '×';
+        b.title = '删除这张卡片';
+        b.onclick = function (ev) {
+          ev.preventDefault(); ev.stopPropagation();
+          var name = (card.querySelector('h3') || {}).textContent || '这张卡片';
+          if (!confirm('删除「' + name + '」？')) return;
+          var k = card.getAttribute('data-k');
+          if (card.getAttribute('data-custom') === '1') {
+            store.custom = store.custom.filter(function (x) { return x.id !== k; });
+          } else {
+            store.overrides[k] = store.overrides[k] || {};
+            store.overrides[k].hidden = true;
+          }
+          card.setAttribute('data-gone', '1');
+          persist();
+          WB.refresh();
+        };
+        card.appendChild(b);
+      });
+    }
+
+    /* 4 改名 */
+    function bindRename() {
+      Array.prototype.forEach.call(grid().querySelectorAll('.card h3'), function (h) {
+        if (h.dataset.bound) return;
+        h.dataset.bound = '1';
+        h.addEventListener('click', function (e) {
+          if (!document.body.classList.contains('editing')) return;
+          e.preventDefault(); e.stopPropagation();
+          h.setAttribute('contenteditable', 'true');
+          h.focus();
+        });
+        h.addEventListener('blur', function () {
+          if (h.getAttribute('contenteditable') !== 'true') return;
+          h.removeAttribute('contenteditable');
+          var card = h.closest('.card');
+          var k = card.getAttribute('data-k');
+          var val = (h.textContent || '').trim();
+          if (!val) return;
+          if (card.getAttribute('data-custom') === '1') {
+            store.custom.forEach(function (x) { if (x.id === k) x.title = val; });
+          } else {
+            store.overrides[k] = store.overrides[k] || {};
+            store.overrides[k].name = val;
+          }
+          persist();
+        });
+        h.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); h.blur(); }
+        });
+      });
+    }
+
+    /* 5 编辑模式 */
+    var editBtn = document.getElementById('editBtn');
+    var editLabel = document.getElementById('editBtnLabel');
+    editBtn.addEventListener('click', function () {
+      var on = document.body.classList.toggle('editing');
+      editLabel.textContent = on ? '完成' : '编辑卡片';
+      editBtn.style.background = on ? '#2B2621' : '';
+      editBtn.style.color = on ? '#F7F4EE' : '';
+      editBtn.style.borderColor = on ? '#2B2621' : '';
+      if (!on) {
+        Array.prototype.forEach.call(document.querySelectorAll('#grid h3[contenteditable]'), function (h) {
+          h.removeAttribute('contenteditable');
+        });
+      }
+      WB.refresh();
+    });
+
+    /* 6 新建卡片弹窗 */
+    var mask = null;
+    function closeModal() {
+      if (mask) { mask.remove(); mask = null; }
+      document.removeEventListener('keydown', onEsc);
+    }
+    function onEsc(e) { if (e.key === 'Escape') closeModal(); }
+
+    function openEditor(existing) {
+      var cats = WB.tabs.filter(function (t) { return t.dataset.cat !== 'all'; })
+        .map(function (t) { return { v: t.dataset.cat, n: t.textContent.trim().replace(/\s*\d+$/, '') }; });
+
+      var cur = existing || { cat: cats[0].v, title: '', href: '', desc: '', icon: 'i-sparkles', color: 0 };
+
+      var catOpts = cats.map(function (c) {
+        return '<option value="' + c.v + '"' + (c.v === cur.cat ? ' selected' : '') + '>' + c.n + '</option>';
+      }).join('');
+
+      var icoHtml = ICONS.map(function (ic) {
+        return '<button type="button" class="cm-ico' + (ic === cur.icon ? ' on' : '') + '" data-icon="' + ic + '">' +
+          '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><use href="#' + ic + '"/></svg></button>';
+      }).join('');
+
+      var colHtml = TINTS.map(function (t, i) {
+        return '<button type="button" class="h-7 w-7 rounded-full" data-color="' + i + '" ' +
+          'style="background:' + t.ink + ';box-shadow:' + (i === (cur.color || 0) ? '0 0 0 2px #fff,0 0 0 4px ' + t.ink : 'none') + '"></button>';
+      }).join('');
+
+      mask = document.createElement('div');
+      mask.className = 'cm-mask';
+      mask.innerHTML =
+        '<div class="cm-card">' +
+          '<div class="flex items-center justify-between">' +
+            '<h3 class="font-serif text-[16px] font-semibold text-ink">' + (existing ? '修改卡片' : '新建卡片') + '</h3>' +
+            '<button type="button" data-x class="text-[13px] text-muted hover:text-ink">✕</button>' +
+          '</div>' +
+          '<div class="mt-4 space-y-3">' +
+            '<div><label class="mb-1.5 block text-[11.5px] text-muted">放在哪个分类</label>' +
+              '<select id="cmCat" class="cm-field">' + catOpts + '</select></div>' +
+            '<div><label class="mb-1.5 block text-[11.5px] text-muted">卡片名称</label>' +
+              '<input id="cmTitle" class="cm-field" placeholder="例如 报销流程" value="' + esc(cur.title) + '" /></div>' +
+            '<div><label class="mb-1.5 block text-[11.5px] text-muted">指向的链接</label>' +
+              '<input id="cmHref" class="cm-field" placeholder="https://… 或 work.html" value="' + esc(cur.href) + '" /></div>' +
+            '<div><label class="mb-1.5 block text-[11.5px] text-muted">一句话描述</label>' +
+              '<input id="cmDesc" class="cm-field" placeholder="这卡片是干什么的" value="' + esc(cur.desc || '') + '" /></div>' +
+            '<div><label class="mb-1.5 block text-[11.5px] text-muted">图标</label>' +
+              '<div id="cmIcons" class="no-bar flex flex-wrap gap-1.5" style="max-height:104px;overflow-y:auto">' + icoHtml + '</div></div>' +
+            '<div><label class="mb-1.5 block text-[11.5px] text-muted">配色</label>' +
+              '<div id="cmColors" class="flex gap-2">' + colHtml + '</div></div>' +
+          '</div>' +
+          '<div class="mt-5 flex items-center justify-end gap-2">' +
+            '<button type="button" data-x class="h-9 rounded-[10px] border border-[#E9E2D6] bg-white px-4 text-[12px] font-medium text-sub hover:bg-[#FBF9F5]">取消</button>' +
+            '<button type="button" id="cmSave" class="h-9 rounded-[10px] bg-[#2B2621] px-4 text-[12px] font-medium text-[#F7F4EE] hover:bg-[#3a342d]">' + (existing ? '保存' : '创建') + '</button>' +
+          '</div>' +
+        '</div>';
+
+      document.body.appendChild(mask);
+      document.addEventListener('keydown', onEsc);
+
+      var pickIcon = cur.icon, pickColor = cur.color || 0;
+
+      mask.addEventListener('click', function (e) {
+        if (e.target === mask) closeModal();
+        if (e.target.closest('[data-x]')) closeModal();
+
+        var ib = e.target.closest('[data-icon]');
+        if (ib) {
+          pickIcon = ib.getAttribute('data-icon');
+          Array.prototype.forEach.call(mask.querySelectorAll('[data-icon]'), function (x) { x.classList.remove('on'); });
+          ib.classList.add('on');
+        }
+        var cb = e.target.closest('[data-color]');
+        if (cb) {
+          pickColor = Number(cb.getAttribute('data-color'));
+          Array.prototype.forEach.call(mask.querySelectorAll('[data-color]'), function (x) {
+            var i = Number(x.getAttribute('data-color'));
+            x.style.boxShadow = (i === pickColor) ? '0 0 0 2px #fff,0 0 0 4px ' + TINTS[i].ink : 'none';
+          });
+        }
+      });
+
+      mask.querySelector('#cmSave').addEventListener('click', function () {
+        var titleEl = mask.querySelector('#cmTitle');
+        var title = titleEl.value.trim();
+        if (!title) {
+          titleEl.classList.add('cm-shake');
+          setTimeout(function () { titleEl.classList.remove('cm-shake'); }, 900);
+          titleEl.focus();
+          return;
+        }
+        var data = {
+          cat: mask.querySelector('#cmCat').value,
+          title: title,
+          href: mask.querySelector('#cmHref').value.trim(),
+          desc: mask.querySelector('#cmDesc').value.trim(),
+          icon: pickIcon,
+          color: pickColor
+        };
+        if (existing) {
+          existing.cat = data.cat; existing.title = data.title; existing.href = data.href;
+          existing.desc = data.desc; existing.icon = data.icon; existing.color = data.color;
+        } else {
+          data.id = 'c' + Date.now().toString(36);
+          store.custom.push(data);
+        }
+        persist();
+        renderCustom();
+        injectDel();
+        bindRename();
+        closeModal();
+
+        var tab = WB.tabs.filter(function (t) { return t.dataset.cat === data.cat; })[0];
+        if (tab) tab.click();
+      });
+
+      setTimeout(function () { var t = mask.querySelector('#cmTitle'); if (t) t.focus(); }, 30);
+    }
+
+    addCardEl().addEventListener('click', function () { openEditor(null); });
+
+    /* 启动 */
+    applyOverrides();
+    renderCustom();
+    injectDel();
+    bindRename();
+    WB.refresh();
+  })();
+
+  /* 主题切换：暖米 / 紫粉 */
+  (function () {
+    var KEY = 'wb.theme.v1';
+    var btn = document.getElementById('themeToggle');
+    if (!btn) return;
+    try {
+      var saved = localStorage.getItem(KEY);
+      if (saved === 'rose' || saved === 'warm') {
+        document.body.classList.remove('theme-warm', 'theme-rose');
+        document.body.classList.add('theme-' + saved);
+      }
+    } catch (e) {}
+    btn.addEventListener('click', function () {
+      var isWarm = document.body.classList.contains('theme-warm');
+      document.body.classList.remove('theme-warm', 'theme-rose');
+      document.body.classList.add(isWarm ? 'theme-rose' : 'theme-warm');
+      try { localStorage.setItem(KEY, isWarm ? 'rose' : 'warm'); } catch (e) {}
+    });
+  })();
+
+  /* 欠款卡：读取 debt.html 写入的 localStorage，仅展示已勾选的联系人 */
+  (function () {
+    var el = document.getElementById('debtList');
+    var tag = document.getElementById('debtTotalTag');
+    if (!el || !tag) return;
+    try {
+      var raw = localStorage.getItem('debtBook.v1');
+      if (!raw) return;
+      var all = JSON.parse(raw);
+      if (!Array.isArray(all)) return;
+      var shown = all.filter(function (x) { return x.show && Number(x.amount) > 0; });
+      var total = shown.reduce(function (s, x) { return s + Number(x.amount); }, 0);
+      tag.textContent = '待收 ¥' + total;
+      if (!shown.length) {
+        el.innerHTML = '<span class="text-muted">暂无首页展示的欠款</span>';
+        return;
+      }
+      el.innerHTML = shown.slice(0, 3).map(function (x) {
+        return x.name + ' <span class="font-medium text-[#C0503F]">¥' + Number(x.amount) + '</span>';
+      }).join(' · ') + (shown.length > 3 ? ' 等 ' + shown.length + ' 人' : '');
+    } catch (e) {}
+  })();
+</script>
+
+</body>
+</html>

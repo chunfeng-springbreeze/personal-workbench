@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>人情往来 · 借款与欠款</title>
+
+
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/tailwind.css">
+<style>
+  body { background-color:#F7F4EE; color:#2B2621; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+  .bg-wash {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(58% 46% at 10% -4%,  rgba(250,229,206,0.90) 0%, rgba(250,229,206,0) 62%),
+      radial-gradient(46% 40% at 94% 2%,   rgba(228,238,250,0.80) 0%, rgba(228,238,250,0) 64%),
+      radial-gradient(52% 44% at 76% 102%, rgba(243,231,246,0.72) 0%, rgba(243,231,246,0) 62%),
+      radial-gradient(40% 34% at 24% 104%, rgba(232,242,232,0.68) 0%, rgba(232,242,232,0) 60%);
+  }
+  .bg-wash::after {
+    content:''; position:absolute; inset:0; opacity:.30; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.16'/%3E%3C/svg%3E");
+  }
+  ::selection { background: rgba(192,122,78,.18); }
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-thumb { background:#DED7CB; border-radius:999px; border:3px solid #F7F4EE; }
+  ::-webkit-scrollbar-track { background:transparent; }
+
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+  input[type=number] { -moz-appearance:textfield; }
+  input[type=checkbox] { accent-color:#C07A4E; }
+
+  .pulse-dot { position:relative; }
+  .pulse-dot::after {
+    content:''; position:absolute; inset:0; border-radius:999px; background:currentColor;
+    opacity:.5; animation: ping 2.2s cubic-bezier(0,0,.2,1) infinite;
+  }
+  @keyframes ping { 0%{transform:scale(1);opacity:.5} 70%,100%{transform:scale(2.6);opacity:0} }
+
+  .tab { color:#948A80; transition: color .25s, background .25s; }
+  .tab:hover { color:#2B2621; background:rgba(246,242,236,.9); }
+  .tab.active { background:#1a1a1a; color:#fff; }
+
+  .tbl th {
+    padding: 12px 14px; font-size: 10.5px; font-weight: 500; letter-spacing: .08em;
+    color: #948A80; text-transform: uppercase; border-bottom: 1px solid #EFE7DB; white-space: nowrap;
+  }
+  .tbl td {
+    padding: 11px 14px; font-size: 13px;
+    border-bottom: 1px solid rgba(0,0,0,.045); vertical-align: middle;
+  }
+  .tbl tbody tr:last-child td { border-bottom: 0; }
+  .tbl tbody tr.row-main:hover { background: rgba(250,247,241,.7); }
+  .num { font-variant-numeric: tabular-nums; }
+  .cell-money { text-align: right; white-space: nowrap; }
+  .cell-quick { text-align: right; white-space: nowrap; }
+
+  .name { outline:none; border-bottom:1px dashed transparent; transition:border-color .25s; display:inline-block; max-width:240px; }
+  .name:hover { border-bottom-color:#E2D6C7; }
+  .name:focus { border-bottom-color:#C07A4E; }
+
+  .cell-input {
+    width: 96px; height: 30px; border-radius: 8px;
+    border: 1px solid transparent; background: transparent; padding: 0 6px;
+    text-align: right; font-size: 13px; font-variant-numeric: tabular-nums;
+    color: #2B2621; outline: none; transition: all .2s;
+  }
+  .cell-input:hover { border-color:#EDE7DD; background:#FBF9F5; }
+  .cell-input:focus { border-color:#D8C7B2; background:#fff; }
+
+  .quick-input {
+    width: 84px; height: 30px; border-radius: 8px;
+    border: 1px solid #E9E2D6; background: #FBF9F5; padding: 0 8px;
+    font-size: 12.5px; text-align: right; color: #2B2621; outline: none; transition: all .2s;
+  }
+  .quick-input:focus { border-color:#D8C7B2; background:#fff; }
+  .quick-input::placeholder { color:#B6ADA3; font-size:11px; }
+
+  .qbtn { width:30px; height:30px; border-radius:8px; display:inline-grid; place-items:center; font-size:15px; line-height:1; font-weight:500; transition:all .18s; }
+  .qbtn-plus { background:#2B2621; color:#fff; }
+  .qbtn-plus:hover { background:#3d3731; }
+  .qbtn-minus { border:1px solid #E9E2D6; background:#fff; color:#5C544C; }
+  .qbtn-minus:hover { border-color:#BFD4CE; color:#3E6A62; background:#F4F9F7; }
+
+  .btn-ghost { border:1px solid #E9E2D6; background:#fff; color:#5C544C; transition: all .2s; }
+  .btn-ghost:hover { border-color:#DCCBB8; background:#FAF7F1; color:#2B2621; }
+  .btn-dark { background:#1a1a1a; color:#fff; transition: background .2s; }
+  .btn-dark:hover { background:#333; }
+
+  .flow-row td { background: rgba(251,248,243,.8); }
+  .flow-item { display:flex; align-items:center; gap:10px; padding:7px 0; font-size:12px; }
+  .flow-item + .flow-item { border-top:1px dashed rgba(0,0,0,.07); }
+
+  .cat-card { transition: box-shadow .3s ease, border-color .3s ease; }
+  .cat-card:hover { border-color: rgba(192,122,78,.18); }
+  .cat-head { cursor: pointer; }
+  .chev { transition: transform .3s ease; color:#B0A69A; font-size:15px; display:inline-block; }
+  .chev.open { transform: rotate(180deg); }
+  .cat-detail { border-top: 1px solid #F1EAE0; background: rgba(252,250,246,.75); }
+
+  .group-box { border:1px solid #F0E8DD; background:#fff; border-radius:16px; padding:12px 14px; }
+  .group-box + .group-box { margin-top:10px; }
+  .g-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .g-title { font-size:12.5px; font-weight:600; color:#2B2621; outline:none; border-bottom:1px dashed transparent; }
+  .g-title:hover { border-bottom-color:#E2D6C7; }
+  .g-title:focus { border-bottom-color:#C07A4E; }
+
+  .row-line { display:flex; align-items:center; gap:10px; padding:7px 0; border-top:1px dashed rgba(0,0,0,.06); }
+  .row-line:first-child { border-top:0; }
+  .row-label { width:78px; flex:0 0 78px; }
+  .label-input {
+    width:100%; height:30px; border-radius:7px; border:1px solid transparent;
+    background:transparent; padding:0 6px; font-size:15px; font-weight:500; color:#2B2621;
+    letter-spacing:.01em; outline:none; transition: all .2s;
+  }
+  .label-input:hover { border-color:#EDE7DD; background:#FBF9F5; }
+  .label-input:focus { border-color:#D8C7B2; background:#fff; color:#2B2621; }
+  .expr-input {
+    flex:1; min-width:0; height:28px; border-radius:7px;
+    border:1px solid #EDE7DD; background:#FBF9F5; padding:0 7px;
+    font-size:12px; color:#5C544C;
+    font-variant-numeric: tabular-nums; outline:none; transition: all .2s;
+  }
+  .expr-input:hover { border-color:#E0D5C5; background:#fff; }
+  .expr-input:focus { border-color:#C07A4E; background:#fff; box-shadow:0 0 0 3px rgba(192,122,78,.09); }
+
+  .edit-hint { display:inline-flex; align-items:center; gap:4px; font-size:10.5px; color:#A79E93; }
+  .edit-hint::before { content:'✎'; font-size:10px; color:#C07A4E; }
+
+  /* 月份行 + 逐笔流水 */
+  .mblock { border-top:1px dashed rgba(0,0,0,.06); padding:8px 0; }
+  .mblock:first-child { border-top:0; padding-top:2px; }
+  .mline { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
+  .due-input {
+    width:88px; height:28px; border-radius:7px; border:1px solid #EDE7DD; background:#FBF9F5;
+    padding:0 7px; font-size:12.5px; font-weight:500; color:#2B2621; text-align:right;
+    font-variant-numeric: tabular-nums; outline:none; transition:all .2s;
+  }
+  .due-input:hover { border-color:#E0D5C5; background:#fff; }
+  .due-input:focus { border-color:#C07A4E; background:#fff; box-shadow:0 0 0 3px rgba(192,122,78,.09); }
+  .mmeta { font-size:11.5px; color:#A79E93; }
+  .mmeta b { font-weight:500; color:#5C544C; font-variant-numeric: tabular-nums; }
+  .mbal { font-size:14px; font-weight:500; color:#B4574A; font-variant-numeric: tabular-nums; }
+
+  .flist { margin:7px 0 3px; padding-left:11px; border-left:1px solid #EEDFCC; }
+  .fline { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:4px 0; }
+  .date-input {
+    width:128px; flex:0 0 128px; height:28px; border-radius:6px; border:1px solid #EDE7DD;
+    background:#fff; padding:0 5px; font-size:11.5px; color:#4A423A; outline:none; transition:all .2s;
+  }
+  .date-input:hover { border-color:#DCCBB8; }
+  .date-input:focus { border-color:#C07A4E; box-shadow:0 0 0 3px rgba(192,122,78,.09); }
+  .date-input.is-empty { background:#FFFDF9; border-style:dashed; border-color:#E3D6C4; }
+  .note-input {
+    flex:1; min-width:90px; height:28px; border-radius:6px; border:1px solid transparent;
+    background:transparent; padding:0 6px; font-size:12px; color:#4A423A; outline:none; transition:all .2s;
+  }
+  .note-input:hover { border-color:#EDE7DD; background:#FBF9F5; }
+  .note-input:focus { border-color:#C07A4E; background:#fff; }
+  .amt-wrap {
+    display:inline-flex; align-items:center; gap:1px; height:27px; border-radius:6px;
+    border:1px solid #F0E1DC; background:#FFF8F6; padding:0 6px;
+  }
+  .amt-wrap span { font-size:11.5px; color:#C0503F; }
+  .amt-input {
+    width:62px; border:0; background:transparent; font-size:11.5px; color:#B4574A;
+    text-align:right; outline:none; font-variant-numeric: tabular-nums;
+  }
+  .mini-btn {
+    height:26px; border-radius:6px; border:1px solid #E9E2D6; background:#fff;
+    padding:0 8px; font-size:11px; color:#8A8078; transition:all .2s;
+  }
+  .mini-btn:hover { border-color:#DCCBB8; color:#2B2621; background:#FBF9F5; }
+
+  /* 结清勾选 */
+  .ck {
+    width:18px; height:18px; flex:0 0 18px; border-radius:50%;
+    border:1.5px solid #DCD3C7; background:#fff; color:transparent;
+    display:grid; place-items:center; font-size:11px; line-height:1;
+    transition:all .22s ease;
+  }
+  .ck:hover { border-color:#A9B58A; background:#F6F9F2; }
+  .ck.on { background:#7E9B6E; border-color:#7E9B6E; color:#fff; box-shadow:0 3px 8px -3px rgba(126,155,110,.6); }
+
+  .mblock.is-done .label-input { color:#B6ADA3; text-decoration:line-through; text-decoration-color:#CFC6BA; }
+  .mblock.is-done .due-input { color:#B6ADA3; text-decoration:line-through; text-decoration-color:#CFC6BA; background:#F8F6F2; }
+  .mblock.is-done .mmeta { color:#C3BAAE; }
+  .mblock.is-done .mmeta b { color:#B6ADA3; }
+  .mbal.done { color:#8FA37E; font-size:12.5px; }
+  .mblock.is-done .flist { opacity:.55; }
+  .ffold {
+    margin:4px 0 2px 26px; font-size:11.5px; color:#B0A69A;
+    display:inline-flex; align-items:center; gap:5px; border-radius:6px; padding:2px 6px;
+    border:0; background:transparent; font-family:inherit; cursor:pointer;
+    transition:all .2s;
+  }
+  .ffold:hover { color:#8A6E52; background:#FBF7F0; }
+  .ffold-more { color:#B08A6A; text-decoration:underline; text-underline-offset:2px; }
+  .ffold:hover .ffold-more { color:#8A5C33; }
+
+  .gfold {
+    display:flex; align-items:center; gap:8px; width:100%;
+    margin-top:7px; padding:7px 10px; border-radius:9px;
+    border:1px dashed #E2D8C8; background:#FAF8F4;
+    font-size:11.5px; color:#A79E93; text-align:left;
+    font-family:inherit; cursor:pointer; transition:all .2s;
+  }
+  .gfold:hover { border-color:#D6C4AC; background:#FBF7F0; color:#8A6E52; }
+  .gfold-ck {
+    width:15px; height:15px; flex:0 0 15px; border-radius:50%;
+    background:#7E9B6E; color:#fff; font-size:9px; line-height:1;
+    display:grid; place-items:center;
+  }
+  .gfold .ffold-more { margin-left:auto; }
+
+  .gfold-btn {
+    height:30px; border-radius:8px; border:1px solid #E4DACC; background:#fff;
+    padding:0 11px; font-size:11.5px; color:#7A7168; font-family:inherit; transition:all .2s;
+  }
+  .gfold-btn:hover { border-color:#D3C3AC; color:#2B2621; background:#FBF9F5; }
+
+  .mini-input {
+    height:30px; border-radius:8px; border:1px solid #E9E2D6; background:#fff;
+    padding:0 9px; font-size:12px; color:#2B2621; outline:none; transition: all .2s;
+  }
+  .mini-input::placeholder { color:#B6ADA3; font-size:11.5px; }
+  .mini-input:focus { border-color:#D8C7B2; }
+
+  .shake { border-color:#E0A79B !important; background:#FFF7F5 !important; }
+</style>
+</head>
+
+<body class="font-sans">
+
+<div class="bg-wash"></div>
+
+<main class="relative z-10 mx-auto w-full max-w-[1180px] px-5 py-9 sm:px-6 lg:py-12">
+
+  <a href="index.html" class="inline-flex items-center gap-1.5 text-[12px] text-muted transition hover:text-ink">
+    <span class="text-[13px]">←</span> 返回工作台
+  </a>
+
+  <div class="mt-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2.5 text-[10.5px] font-medium uppercase tracking-[0.30em] text-muted">
+        <span class="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-sage text-sage"></span>
+        Ledger · 借款与欠款
+      </div>
+      <h1 class="mt-4 font-serif text-[28px] font-semibold tracking-[-0.01em] text-ink sm:text-[32px]">
+        人情账 · 公司账
+      </h1>
+      <p class="mt-2 text-[12.5px] text-muted">大标题 → 分类 → 每个月 → 每一笔实发。每笔钱都带日期，余额自动扣减。</p>
+    </div>
+  </div>
+
+  <!-- 汇总 -->
+  <div class="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div class="rounded-[24px] border border-white/80 bg-white p-5 shadow-soft">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] tracking-wide text-muted">个人借款总待收</span>
+        <span class="rounded-full border border-[rgba(180,87,74,.35)] px-2.5 py-[2px] text-[10px] font-semibold text-[#B4574A]">Personal</span>
+      </div>
+      <div id="sumPersonal" class="mt-2.5 font-serif text-[32px] font-semibold leading-none tracking-tight text-[#B4574A] sm:text-[36px]">¥0</div>
+      <div id="sumPersonalHint" class="mt-2 text-[11px] text-muted">0 位联系人</div>
+    </div>
+
+    <div class="rounded-[24px] border border-white/80 bg-white p-5 shadow-soft">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] tracking-wide text-muted">公司共拖欠</span>
+        <span class="rounded-full border border-[rgba(78,124,116,.35)] px-2.5 py-[2px] text-[10px] font-semibold text-[#4E7C74]">Company</span>
+      </div>
+      <div id="sumProject" class="mt-2.5 font-serif text-[32px] font-semibold leading-none tracking-tight text-[#4E7C74] sm:text-[36px]">¥0</div>
+      <div id="sumProjectHint" class="mt-2 text-[11px] text-muted">0 个账本</div>
+    </div>
+  </div>
+
+  <!-- 首页卡片显示 -->
+  <div class="mt-4 rounded-[24px] border border-white/80 bg-white p-4 shadow-soft sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2 text-[12.5px] font-semibold text-ink">
+          <span class="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-clay text-clay"></span>
+          首页卡片显示
+        </div>
+        <div class="mt-1 text-[10.5px] text-muted">勾上才会出现在工作台「人情往来 · 欠款本」那张卡里</div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="showCount" class="text-[11px] text-muted">已选 0 项</span>
+        <button id="showAll" class="btn-ghost rounded-full px-2.5 py-1 text-[10.5px] font-medium">全选</button>
+        <button id="showNone" class="btn-ghost rounded-full px-2.5 py-1 text-[10.5px] font-medium">清空</button>
+      </div>
+    </div>
+    <div id="showChips" class="mt-3 flex flex-wrap gap-2"></div>
+  </div>
+
+  <!-- Tab + 新增 -->
+  <div class="mt-8 flex flex-wrap items-center justify-between gap-3">
+    <nav id="tabs" class="flex items-center gap-1 rounded-full bg-white p-1.5 shadow-[0_4px_20px_rgba(0,0,0,0.05)]">
+      <button class="tab shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-tab="personal">个人借款</button>
+      <button class="tab active shrink-0 rounded-full px-4 py-2 text-[12.5px] font-medium" data-tab="project">公司欠款</button>
+    </nav>
+
+    <button id="addBtn" class="btn-dark inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-[12.5px] font-medium">
+      <span class="text-[14px] leading-none">+</span> <span id="addLabel">新增联系人</span>
+    </button>
+  </div>
+
+  <!-- 新增 -->
+  <div id="addForm" class="hidden mt-3 rounded-[20px] border border-white/80 bg-white p-4 shadow-soft">
+    <div class="flex flex-col gap-2 sm:flex-row">
+      <input id="newName" type="text" placeholder="名称"
+             class="h-10 flex-1 rounded-[12px] border border-[#EDE7DD] bg-[#FBF9F5] px-3 text-[13px] text-ink outline-none transition placeholder:text-[#B6ADA3] focus:border-[#D8C7B2] focus:bg-white" />
+      <input id="newBase" type="number" step="0.01" placeholder="应发 / 本金（可留空）"
+             class="h-10 w-full rounded-[12px] border border-[#EDE7DD] bg-[#FBF9F5] px-3 text-[13px] text-ink outline-none transition placeholder:text-[#B6ADA3] focus:border-[#D8C7B2] focus:bg-white sm:w-52" />
+      <button id="saveNew" class="btn-dark h-10 shrink-0 rounded-[12px] px-4 text-[12.5px] font-medium">创建</button>
+      <button id="cancelNew" class="btn-ghost h-10 shrink-0 rounded-[12px] px-4 text-[12.5px] font-medium">取消</button>
+    </div>
+  </div>
+
+  <!-- 个人借款 -->
+  <div id="personalPane" class="mt-4 hidden overflow-hidden rounded-[24px] border border-white/80 bg-white shadow-soft">
+    <div class="overflow-x-auto">
+      <table class="tbl w-full min-w-[940px] text-left">
+        <thead>
+          <tr>
+            <th class="w-[58px] text-center">显示</th>
+            <th>联系人</th>
+            <th class="text-right">累计借出</th>
+            <th class="text-right">累计归还</th>
+            <th class="text-right">当前待收</th>
+            <th class="text-right">快速记账</th>
+            <th class="text-right">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 公司欠款：账本 → 分类 → 记录 -->
+  <div id="projectPane" class="mt-4 space-y-3"></div>
+
+  <p class="mt-6 text-[11.5px] leading-relaxed text-muted">
+    数据保存在本机浏览器（localStorage），刷新不丢失。分类名、月份、日期、金额、备注都能直接点开改。
+  </p>
+</main>
+
+<script>
+  var KEY_FULL = 'debtBook.v4';
+  var KEY_HOME = 'debtBook.v1';
+  var OLD_KEY  = 'debtBook.v3';
+
+  var currentTab = 'project';
+  var openId = null;
+
+  function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function num(n) { var v = Number(n); return isFinite(v) ? v : 0; }
+  function fmtMoney(v) {
+    var n = Math.abs(num(v));
+    var s = Number.isInteger(n) ? String(n) : n.toFixed(2);
+    return (num(v) < 0 ? '-¥' : '¥') + s;
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  /* ---------- 算式解析：6396-2000-2000 / 120+200 ---------- */
+  function parseExpr(str) {
+    var s = String(str || '').replace(/[，,\s]/g, '').replace(/[−–—]/g, '-').replace(/＋/g, '+');
+    if (!s) return null;
+    var re = /([+-]?)(\d+(?:\.\d+)?)/g, m, out = [], idx = 0;
+    while ((m = re.exec(s))) {
+      if (m.index !== idx) return null;
+      idx = re.lastIndex;
+      var v = parseFloat(m[2]);
+      if (!isFinite(v)) return null;
+      out.push(m[1] === '-' ? -v : (m[1] === '+' ? v : v));
+    }
+    if (idx !== s.length || !out.length) return null;
+    return out;
+  }
+  function exprText(items) {
+    return items.map(function (v, i) {
+      if (i === 0) return String(v);
+      return (v < 0 ? '-' : '+') + Math.abs(v);
+    }).join('');
+  }
+  function exprPretty(items) {
+    return items.map(function (v, i) {
+      if (i === 0) return String(v);
+      return (v < 0 ? '− ' : '+ ') + Math.abs(v);
+    }).join(' ');
+  }
+
+  function blankP(name, base) { return { id: uid(), name: name, show: true, base: num(base), flows: [] }; }
+  function blankC(name) { return { id: uid(), name: name, show: true, groups: [] }; }
+  function blankFlow(amount, date, note) {
+    return { id: uid(), date: date || '', note: note || '', amount: Math.abs(num(amount)) };
+  }
+
+  function seed() {
+    var a = blankP('示例联系人 A', 500), b = blankP('示例联系人 B', 200);
+    var c = blankC('示例账本 · 待收款');
+    c.show = false;
+    c.groups = [
+      { id: uid(), name: '工资', rows: [
+        { id: uid(), label: '9月', due: 8000, flows: [blankFlow(3000, '', '第一次发放'), blankFlow(2000, '', '第二次发放')] },
+        { id: uid(), label: '10月', due: 8000, flows: [blankFlow(2000, '', '一次性发放')] }
+      ]},
+      { id: uid(), name: '补贴', rows: [
+        { id: uid(), label: '6月', due: 300, flows: [] },
+        { id: uid(), label: '7月', due: 500, flows: [] },
+        { id: uid(), label: '8月', due: 200, flows: [] },
+        { id: uid(), label: '9月', due: 400, flows: [] },
+        { id: uid(), label: '10月', due: 600, flows: [] }
+      ]},
+      { id: uid(), name: '报销', rows: [] }
+    ];
+    return { personal: [a, b], projects: [c] };
+  }
+
+  function normP(x) {
+    var it = blankP(x && x.name ? x.name : '未命名', x && x.base);
+    it.id = x && x.id ? String(x.id) : it.id;
+    it.show = !!(x && x.show);
+    it.flows = ((x && x.flows) || []).map(function (f) {
+      var dir = f && f.dir ? f.dir : (num(f && f.amount) < 0 ? 'back' : 'out');
+      return {
+        id: f && f.id ? String(f.id) : uid(),
+        date: f && f.date ? String(f.date) : todayISO(),
+        note: f && f.note ? String(f.note) : '',
+        amount: Math.abs(num(f && f.amount)),
+        dir: dir === 'back' ? 'back' : 'out'
+      };
+    });
+    return it;
+  }
+
+  function normC(x) {
+    var c = blankC(x && x.name ? x.name : '未命名');
+    c.id = x && x.id ? String(x.id) : c.id;
+    c.show = !!(x && x.show);
+    c.groups = ((x && x.groups) || []).map(function (g) {
+      return {
+        id: g && g.id ? String(g.id) : uid(),
+        name: g && g.name ? String(g.name) : '未命名分类',
+        foldDone: !!(g && g.foldDone),
+        rows: ((g && g.rows) || []).map(function (r) {
+          var due = 0, flows = [];
+          if (r && Array.isArray(r.flows)) {
+            due = num(r.due);
+            flows = r.flows.map(function (f) {
+              return {
+                id: f && f.id ? String(f.id) : uid(),
+                date: f && f.date ? String(f.date) : '',
+                note: f && f.note ? String(f.note) : '',
+                amount: Math.abs(num(f && f.amount)),
+                auto: !!(f && f.auto)
+              };
+            });
+          } else {
+            /* 旧结构：items 数组，正数并入应发，负数转为一笔已发（日期待补） */
+            var items = Array.isArray(r && r.items) ? r.items.map(num) : (parseExpr(r && r.expr) || []);
+            items.forEach(function (v) {
+              if (v < 0) flows.push(blankFlow(-v, '', ''));
+              else due += v;
+            });
+          }
+          return {
+            id: r && r.id ? String(r.id) : uid(),
+            label: r && r.label ? String(r.label) : '',
+            due: due,
+            flows: flows,
+            done: !!(r && r.done),
+            open: !!(r && r.open)
+          };
+        })
+      };
+    });
+    return c;
+  }
+
+  /* 旧版（v3：类目 + 流水）迁移到 账本/分类/记录 */
+  function migrateV3(d) {
+    return {
+      personal: (d.personal || []).map(normP),
+      projects: (d.projects || []).map(function (x) {
+        var c = blankC(x && x.name ? x.name : '未命名');
+        c.id = x && x.id ? String(x.id) : c.id;
+        c.show = !!(x && x.show);
+        var rows = [];
+        if (num(x && x.base)) rows.push({ id: uid(), label: '期初', items: [num(x.base)] });
+        ((x && x.flows) || []).forEach(function (f) {
+          rows.push({
+            id: uid(),
+            label: f && f.date ? String(f.date).slice(5) : '',
+            items: [f && f.dir === 'back' ? -Math.abs(num(f.amount)) : Math.abs(num(f.amount))]
+          });
+        });
+        c.groups = [{ id: uid(), name: '默认分类', rows: rows }];
+        return c;
+      })
+    };
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY_FULL);
+      if (raw) {
+        var d = JSON.parse(raw);
+        if (d && Array.isArray(d.personal) && Array.isArray(d.projects)) {
+          return { personal: d.personal.map(normP), projects: d.projects.map(normC) };
+        }
+      }
+      var old = localStorage.getItem(OLD_KEY);
+      if (old) {
+        var o = JSON.parse(old);
+        if (o && Array.isArray(o.personal) && Array.isArray(o.projects)) return migrateV3(o);
+      }
+    } catch (e) {}
+    return seed();
+  }
+
+  var state = load();
+
+  /* 一次性把备忘录里的全套数据写入（版本变化时执行一次） */
+  var SEED_VER = 'memo-v2';
+  (function applySeed() {
+    try {
+      if (localStorage.getItem('debt.seedVer') === SEED_VER) return;
+      state = seed();
+      localStorage.setItem(KEY_FULL, JSON.stringify(state));
+      localStorage.setItem('debt.seedVer', SEED_VER);
+    } catch (e) {}
+  })();
+
+  /* 一次性修复：清掉旧版误存为普通记录的「结清补记」，把被吃掉的欠款还原 */
+  (function repairOnce() {
+    try {
+      if (localStorage.getItem('debt.repairV1') === '1') return;
+      var touched = false;
+      state.projects.forEach(function (c) {
+        c.groups.forEach(function (g) {
+          g.rows.forEach(function (r) {
+            var before = r.flows.length;
+            r.flows = r.flows.filter(function (f) { return f.note !== '结清补记'; });
+            if (r.flows.length !== before) {
+              touched = true;
+              r.done = false;
+              r.open = false;
+            }
+          });
+        });
+      });
+      /* 兜底：如果账本应发总额也是 0（数据彻底坏了），才用原始数据重建 */
+      var dueAll = 0;
+      state.projects.forEach(function (c) {
+        c.groups.forEach(function (g) { g.rows.forEach(function (r) { dueAll += num(r.due); }); });
+      });
+      if (dueAll <= 0) state = seed();
+      localStorage.setItem(KEY_FULL, JSON.stringify(state));
+      localStorage.setItem('debt.repairV1', '1');
+    } catch (e) {}
+  })();
+
+  function save() {
+    try { localStorage.setItem(KEY_FULL, JSON.stringify(state)); } catch (e) {}
+    syncHome();
+  }
+
+  function syncHome() {
+    var out = [];
+    state.personal.forEach(function (x) {
+      if (x.show) out.push({ id: x.id, name: x.name, amount: pBal(x), show: true, type: 'personal' });
+    });
+    state.projects.forEach(function (x) {
+      if (x.show) out.push({ id: x.id, name: x.name, amount: cSum(x), show: true, type: 'project' });
+    });
+    try { localStorage.setItem(KEY_HOME, JSON.stringify(out)); } catch (e) {}
+  }
+
+  /* ---------- 计算 ---------- */
+  function pSums(x) {
+    var out = 0, back = 0;
+    x.flows.forEach(function (f) {
+      if (f.dir === 'back') back += num(f.amount); else out += num(f.amount);
+    });
+    var total = num(x.base) + out;
+    return { out: out, back: back, total: total, bal: total - back };
+  }
+  function pBal(x) { return pSums(x).bal; }
+
+  function rowPaid(r) { return (r.flows || []).reduce(function (a, f) { return a + num(f.amount); }, 0); }
+  function rowSum(r) { return num(r.due) - rowPaid(r); }
+
+  /* 已发追平应发时自动打勾；不足时自动取消 */
+  function stripAuto(r) {
+    r.flows = (r.flows || []).filter(function (f) { return !f.auto; });
+  }
+  function autoDone(r) {
+    var due = num(r.due), paid = rowPaid(r);
+    if (due <= 0) { r.done = false; return; }
+    r.done = Math.round(paid * 100) >= Math.round(due * 100);
+    if (r.done) r.open = false;
+  }
+  function gSum(g) { return g.rows.reduce(function (a, r) { return a + rowSum(r); }, 0); }
+  function cSum(c) { return c.groups.reduce(function (a, g) { return a + gSum(g); }, 0); }
+
+  function isPersonal() { return currentTab === 'personal'; }
+
+  /* ================= 个人借款 ================= */
+  function rowHtml(item) {
+    var s = pSums(item);
+    var initial = item.name ? item.name.trim().slice(0, 1) : '?';
+    var open = openId === item.id;
+
+    var html = '' +
+      '<tr class="row-main" data-id="' + item.id + '">' +
+        '<td class="text-center">' +
+          '<input type="checkbox" data-role="show" ' + (item.show ? 'checked' : '') + ' class="h-4 w-4 cursor-pointer rounded border-[#D8CFC2]" />' +
+        '</td>' +
+        '<td>' +
+          '<div class="flex items-center gap-2.5">' +
+            '<span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#F6F1EA] text-[12px] font-semibold text-[#8A6E52]">' + esc(initial) + '</span>' +
+            '<div class="name text-[13px] font-semibold text-ink" contenteditable="true" spellcheck="false" data-role="name">' + esc(item.name) + '</div>' +
+          '</div>' +
+        '</td>' +
+        '<td class="cell-money"><input type="number" step="0.01" data-role="base" value="' + s.total + '" class="cell-input" /></td>' +
+        '<td class="cell-money num text-[#5C544C]">' + fmtMoney(s.back) + '</td>' +
+        '<td class="cell-money num text-[14px] font-semibold ' + (s.bal > 0 ? 'text-[#B4574A]' : 'text-[#8A8078]') + '">' + fmtMoney(s.bal) + '</td>' +
+        '<td class="cell-quick">' +
+          '<div class="flex items-center justify-end gap-1">' +
+            '<input type="number" step="0.01" data-role="quick" placeholder="金额" class="quick-input" />' +
+            '<button data-role="plus" title="借出" class="qbtn qbtn-plus">+</button>' +
+            '<button data-role="minus" title="归还" class="qbtn qbtn-minus">−</button>' +
+          '</div>' +
+        '</td>' +
+        '<td class="cell-money whitespace-nowrap">' +
+          '<button data-role="open" class="btn-ghost rounded-full px-2.5 py-1 text-[11px] font-medium">' + (open ? '收起' : '明细') + '</button>' +
+          '<button data-role="del" class="ml-1 rounded-full px-1.5 py-1 text-[11px] text-[#B0A69A] transition hover:text-[#C0503F]">删除</button>' +
+        '</td>' +
+      '</tr>';
+
+    if (open) {
+      html += '<tr class="flow-row"><td colspan="7">' +
+        '<div class="flex flex-col gap-2 sm:flex-row sm:items-center">' +
+          '<input type="date" data-role="date" value="' + todayISO() + '" class="h-9 rounded-[10px] border border-[#E9E2D6] bg-white px-2.5 text-[12px] text-ink outline-none focus:border-[#D8C7B2]" />' +
+          '<input type="text" data-role="note" placeholder="事由（可留空）" class="h-9 min-w-0 flex-1 rounded-[10px] border border-[#E9E2D6] bg-white px-2.5 text-[12px] text-ink outline-none placeholder:text-[#B6ADA3] focus:border-[#D8C7B2]" />' +
+          '<input type="number" step="0.01" data-role="amount" placeholder="金额" class="h-9 w-full rounded-[10px] border border-[#E9E2D6] bg-white px-2.5 text-[12px] text-ink outline-none placeholder:text-[#B6ADA3] focus:border-[#D8C7B2] sm:w-32" />' +
+          '<button data-role="save-out" class="btn-dark h-9 shrink-0 rounded-[10px] px-3 text-[12px] font-medium">+ 借出</button>' +
+          '<button data-role="save-back" class="btn-ghost h-9 shrink-0 rounded-[10px] px-3 text-[12px] font-medium">− 归还</button>' +
+        '</div>' +
+        personalFlows(item) +
+      '</td></tr>';
+    }
+    return html;
+  }
+
+  function personalFlows(item) {
+    if (!item.flows.length) return '<div class="mt-3 text-[11.5px] text-[#B0A69A]">还没有流水</div>';
+    var arr = item.flows.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var html = '<div class="mt-3 max-h-[190px] overflow-y-auto pr-1">';
+    arr.forEach(function (f) {
+      var isBack = f.dir === 'back';
+      html += '<div class="flow-item">' +
+        '<span class="w-[74px] shrink-0 text-[11px] text-[#8A8078]">' + esc(f.date) + '</span>' +
+        '<span class="min-w-0 flex-1 truncate text-[11.5px] text-muted">' + (esc(f.note) || (isBack ? '归还' : '借出')) + '</span>' +
+        '<input type="number" step="0.01" data-role="flow-amount" data-fid="' + f.id + '" value="' + f.amount + '" class="cell-input" style="width:84px" />' +
+        '<span class="w-[46px] shrink-0 text-right text-[11px] ' + (isBack ? 'text-[#4E7C74]' : 'text-[#B4574A]') + '">' + (isBack ? '归还' : '借出') + '</span>' +
+        '<button data-role="delflow" data-fid="' + f.id + '" class="shrink-0 text-[11px] text-[#B0A69A] transition hover:text-[#C0503F]">删除</button>' +
+      '</div>';
+    });
+    return html + '</div>';
+  }
+
+  function renderPersonal() {
+    var tbody = document.getElementById('tbody');
+    if (!state.personal.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="py-12 text-center text-[12.5px] text-muted">还没有联系人，点右上角新增</td></tr>';
+      return;
+    }
+    tbody.innerHTML = state.personal.map(rowHtml).join('');
+  }
+
+  /* ================= 公司欠款：账本 → 分类 → 记录 ================= */
+  function flowHtml(r, f) {
+    var ids = ' data-rid="' + r.id + '" data-fid="' + f.id + '"';
+    return '<div class="fline" data-rid="' + r.id + '" data-fid="' + f.id + '">' +
+      '<input type="date" class="date-input' + (f.date ? '' : ' is-empty') + '" data-role="flow-date"' + ids + ' value="' + esc(f.date) + '" />' +
+      '<input type="text" class="note-input" data-role="flow-note"' + ids + ' value="' + esc(f.note) + '" placeholder="备注，如 第一次发放" />' +
+      '<span class="amt-wrap"><span>−</span><input type="text" inputmode="decimal" class="amt-input" data-role="flow-amount"' + ids + ' value="' + (num(f.amount) ? num(f.amount) : '') + '" placeholder="0" /></span>' +
+      '<button class="mini-btn" data-role="del-flow"' + ids + '>删</button>' +
+    '</div>';
+  }
+
+  function rowHtmlC(r) {
+    var paid = rowPaid(r), bal = rowSum(r);
+    var done = !!r.done, open = !!r.open;
+    var flows = (r.flows || []).map(function (f) { return flowHtml(r, f); }).join('');
+    var showFlows = !done || open;
+
+    var balHtml = done
+      ? '<span class="mbal done">已结清</span>'
+      : '<span class="mbal">余 ' + fmtMoney(bal) + '</span>';
+
+    var foldBtn = (done && open)
+      ? '<button class="mini-btn" data-role="toggle-fold" data-rid="' + r.id + '">收起明细</button>'
+      : '';
+
+    return '<div class="mblock' + (done ? ' is-done' : '') + '" data-rid="' + r.id + '">' +
+      '<div class="mline">' +
+        '<button class="ck' + (done ? ' on' : '') + '" data-role="toggle-done" data-rid="' + r.id + '" title="标记为已发完">' + (done ? '✓' : '') + '</button>' +
+        '<span class="row-label"><input type="text" class="label-input" data-role="row-label-edit" data-rid="' + r.id + '" value="' + esc(r.label || '') + '" placeholder="月份" /></span>' +
+        '<span class="text-[11.5px] text-[#A79E93]">应发</span>' +
+        '<input type="text" inputmode="decimal" class="due-input" data-role="row-due" data-rid="' + r.id + '" value="' + (num(r.due) ? num(r.due) : '') + '" placeholder="0" />' +
+        '<span class="flex-1"></span>' +
+        '<span class="mmeta">已发 <b>' + paid + '</b></span>' +
+        balHtml +
+        foldBtn +
+        (done ? '' : '<button class="mini-btn" data-role="add-flow" data-rid="' + r.id + '">+ 记一笔</button>') +
+        '<button class="text-[11px] text-[#B0A69A] transition hover:text-[#C0503F]" data-role="del-row" data-rid="' + r.id + '">删除</button>' +
+      '</div>' +
+      (showFlows
+        ? (flows ? '<div class="flist">' + flows + '</div>' : '')
+        : '<button class="ffold" data-role="toggle-fold" data-rid="' + r.id + '">' + r.flows.length + ' 笔实发 · 合计 ' + paid + ' · 账面余 ' + fmtMoney(bal) + '<span class="ffold-more">展开明细 ›</span></button>') +
+    '</div>';
+  }
+
+  function groupHtml(grp) {
+    var doneRows = grp.rows.filter(function (r) { return r.done; });
+    var liveRows = grp.rows.filter(function (r) { return !r.done; });
+    var folded = !!grp.foldDone && doneRows.length > 0;
+
+    var bodyRows = (folded ? liveRows : grp.rows).map(rowHtmlC).join('');
+
+    var doneDue = doneRows.reduce(function (a, r) { return a + num(r.due); }, 0);
+    var donePaid = doneRows.reduce(function (a, r) { return a + rowPaid(r); }, 0);
+    var doneBal = doneDue - donePaid;
+
+    var foldBar = folded
+      ? '<button class="gfold" data-role="toggle-group-done" data-gid="' + grp.id + '">' +
+          '<span class="gfold-ck">✓</span>' +
+          '<span>已结清 ' + doneRows.length + ' 个月 · 应发 ' + doneDue + ' · 实发 ' + donePaid + ' · 账面余 ' + fmtMoney(doneBal) + '</span>' +
+          '<span class="ffold-more">展开 ›</span>' +
+        '</button>'
+      : '';
+
+    var body = grp.rows.length
+      ? bodyRows + foldBar
+      : '<div class="py-2 text-[11.5px] text-[#B0A69A]">已清 · 暂无记录</div>';
+
+    var foldBtn = doneRows.length
+      ? '<button class="gfold-btn" data-role="toggle-group-done" data-gid="' + grp.id + '">' +
+          (folded ? '展开已结清 ' + doneRows.length + ' 条' : '折叠已结清 ' + doneRows.length + ' 条') +
+        '</button>'
+      : '';
+
+    return '<div class="group-box" data-gid="' + grp.id + '">' +
+      '<div class="g-head">' +
+        '<div class="g-title" contenteditable="true" spellcheck="false" data-role="gname">' + esc(grp.name) + '</div>' +
+        '<div class="flex items-center gap-3">' +
+          '<span class="text-[10.5px] text-muted">小计</span>' +
+          '<span class="num text-[13px] font-semibold ' + (gSum(grp) < 0 ? 'text-[#4E7C74]' : 'text-[#B4574A]') + '">' + fmtMoney(gSum(grp)) + '</span>' +
+          '<button data-role="del-group" data-gid="' + grp.id + '" class="rounded-full px-1.5 py-0.5 text-[10.5px] text-[#B0A69A] transition hover:text-[#C0503F]">删除分类</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mt-1.5">' + body + '</div>' +
+      '<div class="mt-2 flex flex-wrap items-center gap-1.5 border-t border-dashed border-[#F0EAE0] pt-2">' +
+        '<input type="text" data-role="row-label" placeholder="月份" class="mini-input w-[68px]" />' +
+        '<input type="text" data-role="row-due-new" placeholder="应发金额" class="mini-input w-[100px]" />' +
+        '<button data-role="add-row" class="btn-dark h-[30px] shrink-0 rounded-[8px] px-3 text-[11.5px] font-medium">+ 加一个月</button>' +
+        (foldBtn ? '<span class="flex-1"></span>' + foldBtn : '') +
+      '</div>' +
+    '</div>';
+  }
+
+  function catHtml(cat) {
+    var total = cSum(cat);
+    var open = openId === cat.id;
+    var rowCount = cat.groups.reduce(function (a, g) { return a + g.rows.length; }, 0);
+
+    var html = '<div class="cat-card overflow-hidden rounded-[22px] border border-white/80 bg-white shadow-soft" data-id="' + cat.id + '">' +
+      '<div class="cat-head flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5" data-role="toggle">' +
+        '<div class="flex min-w-0 items-center gap-3">' +
+          '<span class="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[#FBF3E6] text-[14px] font-semibold text-[#A98442]">' + esc(cat.name.slice(0, 1)) + '</span>' +
+          '<div class="min-w-0">' +
+            '<div class="name text-[14px] font-semibold text-ink" contenteditable="true" spellcheck="false" data-role="cname">' + esc(cat.name) + '</div>' +
+            '<div class="mt-1 flex items-center gap-2 text-[10.5px] text-muted">' +
+              '<span>' + cat.groups.length + ' 个分类 · ' + rowCount + ' 条记录</span>' +
+              (cat.show ? '<span class="font-medium text-[#A98442]">· 首页展示中</span>' : '') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex items-center gap-4 sm:gap-6">' +
+          '<div class="text-right">' +
+            '<div class="text-[10px] text-muted">合计</div>' +
+            '<div class="num mt-0.5 text-[17px] font-semibold ' + (total < 0 ? 'text-[#4E7C74]' : 'text-[#B4574A]') + '">' + fmtMoney(total) + '</div>' +
+          '</div>' +
+          '<button data-role="del" class="rounded-full px-1.5 py-1 text-[11px] text-[#B0A69A] transition hover:text-[#C0503F]">删除</button>' +
+          '<span class="chev ' + (open ? 'open' : '') + '">⌄</span>' +
+        '</div>' +
+      '</div>';
+
+    if (open) {
+      html += '<div class="cat-detail px-4 py-4 sm:px-5">' +
+        '<div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-[#FBF7F0] px-3 py-2">' +
+          '<span class="edit-hint">上面一行填「应发」；下面每一行是一笔实发，填日期和金额</span>' +
+          '<span class="text-[10.5px] text-[#A79E93]">余额＝应发 − 所有实发，点「+ 记一笔」就能加一笔</span>' +
+        '</div>' +
+        cat.groups.map(groupHtml).join('') +
+        '<div class="mt-3 flex flex-wrap items-center gap-1.5">' +
+          '<input type="text" data-role="gnew" placeholder="新增分类，如 年终奖、差旅报销" class="mini-input min-w-0 flex-1" />' +
+          '<button data-role="add-group" class="btn-ghost h-[30px] shrink-0 rounded-[8px] px-3 text-[11.5px] font-medium">+ 分类</button>' +
+        '</div>' +
+      '</div>';
+    }
+    return html + '</div>';
+  }
+
+  function renderProject() {
+    var pane = document.getElementById('projectPane');
+    if (!state.projects.length) {
+      pane.innerHTML = '<div class="rounded-[22px] border border-dashed border-[#E2D9CC] bg-white/50 px-6 py-12 text-center">' +
+        '<p class="text-[13px] text-muted">还没有账本</p>' +
+        '<p class="mt-1.5 text-[11.5px] text-[#B0A69A]">点右上角「新增账本」，先建「工资拖欠情况」</p></div>';
+      return;
+    }
+    pane.innerHTML = state.projects.map(catHtml).join('');
+  }
+
+  /* ================= 汇总 & 首页勾选 ================= */
+  function renderSummary() {
+    var ps = state.personal.reduce(function (a, x) { return a + pBal(x); }, 0);
+    var pj = state.projects.reduce(function (a, x) { return a + cSum(x); }, 0);
+    var pShown = state.personal.filter(function (x) { return x.show; }).length;
+    var jShown = state.projects.filter(function (x) { return x.show; }).length;
+
+    document.getElementById('sumPersonal').textContent = fmtMoney(ps);
+    document.getElementById('sumProject').textContent = fmtMoney(pj);
+    document.getElementById('sumPersonalHint').textContent = state.personal.length + ' 位联系人 · ' + pShown + ' 位在首页展示';
+    document.getElementById('sumProjectHint').textContent = state.projects.length + ' 个账本 · ' + jShown + ' 个在首页展示';
+  }
+
+  function allItems() {
+    var out = [];
+    state.personal.forEach(function (x) { out.push({ it: x, isP: true }); });
+    state.projects.forEach(function (x) { out.push({ it: x, isP: false }); });
+    return out;
+  }
+  function findAny(id) {
+    var arrs = [state.personal, state.projects];
+    for (var a = 0; a < arrs.length; a++) {
+      for (var i = 0; i < arrs[a].length; i++) if (arrs[a][i].id === id) return arrs[a][i];
+    }
+    return null;
+  }
+
+  function renderShowBar() {
+    var wrap = document.getElementById('showChips');
+    var items = allItems();
+    var picked = items.filter(function (o) { return o.it.show; }).length;
+    document.getElementById('showCount').textContent = '已选 ' + picked + ' 项';
+    if (!items.length) {
+      wrap.innerHTML = '<span class="text-[11.5px] text-[#B0A69A]">还没有任何项目</span>';
+      return;
+    }
+    wrap.innerHTML = items.map(function (o) {
+      var on = !!o.it.show;
+      var cls = on
+        ? (o.isP ? 'border-[#D8B4AE] bg-[#FBEDEA] text-[#8E4A40]' : 'border-[#C9A15E] bg-[#FBF0DC] text-[#8E6C2E]')
+        : 'border-[#E4DACC] bg-white text-[#7A7168]';
+      return '<label class="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition hover:border-[#D3C6B4] ' + cls + '">' +
+        '<input type="checkbox" data-show-id="' + o.it.id + '" ' + (on ? 'checked' : '') + ' class="h-3.5 w-3.5 rounded border-[#DCD3C7]">' +
+        '<span class="max-w-[180px] truncate">' + esc(o.it.name) + '</span>' +
+        '<span class="text-[9.5px] font-normal opacity-55">' + (o.isP ? '个人' : '公司') + '</span>' +
+      '</label>';
+    }).join('');
+  }
+
+  function render() {
+    renderSummary();
+    renderShowBar();
+    if (isPersonal()) renderPersonal(); else renderProject();
+  }
+
+  document.getElementById('showChips').addEventListener('change', function (e) {
+    var cb = e.target.closest('input[data-show-id]');
+    if (!cb) return;
+    var it = findAny(cb.getAttribute('data-show-id'));
+    if (!it) return;
+    it.show = cb.checked;
+    save(); render();
+  });
+  document.getElementById('showAll').addEventListener('click', function () {
+    allItems().forEach(function (o) { o.it.show = true; });
+    save(); render();
+  });
+  document.getElementById('showNone').addEventListener('click', function () {
+    allItems().forEach(function (o) { o.it.show = false; });
+    save(); render();
+  });
+
+  /* ================= 个人借款事件 ================= */
+  var tbody = document.getElementById('tbody');
+
+  function pFind(id) {
+    for (var i = 0; i < state.personal.length; i++) if (state.personal[i].id === id) return state.personal[i];
+    return null;
+  }
+
+  tbody.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-role]');
+    if (!btn) return;
+    var role = btn.getAttribute('data-role');
+    var tr = btn.closest('tr');
+    if (!tr) return;
+    var mainRow = tr.classList.contains('flow-row') ? tr.previousElementSibling : tr;
+    var item = pFind(mainRow.getAttribute('data-id'));
+    if (!item) return;
+
+    if (role === 'open') { openId = (openId === item.id) ? null : item.id; render(); return; }
+
+    if (role === 'del') {
+      if (!confirm('删除「' + item.name + '」及其全部流水？')) return;
+      state.personal = state.personal.filter(function (x) { return x.id !== item.id; });
+      openId = null; save(); render(); return;
+    }
+
+    if (role === 'plus' || role === 'minus') {
+      var qi = mainRow.querySelector('[data-role="quick"]');
+      var v = Math.abs(parseFloat(qi.value));
+      if (!isFinite(v) || v === 0) {
+        qi.focus(); qi.classList.add('shake');
+        setTimeout(function () { qi.classList.remove('shake'); }, 900);
+        return;
+      }
+      var isBack = role === 'minus';
+      item.flows.push({ id: uid(), date: todayISO(), note: isBack ? '归还' : '借出', amount: v, dir: isBack ? 'back' : 'out' });
+      save(); render(); return;
+    }
+
+    if (role === 'save-out' || role === 'save-back') {
+      var row = tr.classList.contains('flow-row') ? tr : tr.nextElementSibling;
+      if (!row) return;
+      var date = row.querySelector('[data-role="date"]').value || todayISO();
+      var note = row.querySelector('[data-role="note"]').value.trim();
+      var amt = Math.abs(parseFloat(row.querySelector('[data-role="amount"]').value));
+      if (!isFinite(amt) || amt === 0) {
+        var inp = row.querySelector('[data-role="amount"]');
+        inp.focus(); inp.classList.add('shake');
+        setTimeout(function () { inp.classList.remove('shake'); }, 900);
+        return;
+      }
+      var d = role === 'save-back' ? 'back' : 'out';
+      item.flows.push({ id: uid(), date: date, note: note || (d === 'back' ? '归还' : '借出'), amount: amt, dir: d });
+      save(); render(); return;
+    }
+
+    if (role === 'delflow') {
+      var fid = btn.getAttribute('data-fid');
+      item.flows = item.flows.filter(function (f) { return f.id !== fid; });
+      save(); render(); return;
+    }
+  });
+
+  tbody.addEventListener('change', function (e) {
+    var t = e.target, role = t.getAttribute('data-role');
+    var tr = t.closest('tr');
+    var mainRow = tr.classList.contains('flow-row') ? tr.previousElementSibling : tr;
+    var item = pFind(mainRow.getAttribute('data-id'));
+    if (!item) return;
+
+    if (role === 'show') { item.show = t.checked; save(); render(); return; }
+    if (role === 'base') {
+      var v = parseFloat(t.value); if (!isFinite(v)) v = 0;
+      var s = pSums(item);
+      item.base = v - s.out;
+      save(); render(); return;
+    }
+    if (role === 'flow-amount') {
+      var fid = t.getAttribute('data-fid');
+      var val = Math.abs(parseFloat(t.value)); if (!isFinite(val)) val = 0;
+      item.flows.forEach(function (f) { if (f.id === fid) f.amount = val; });
+      save(); render(); return;
+    }
+  });
+
+  tbody.addEventListener('focusout', function (e) {
+    var t = e.target;
+    if (t.getAttribute('data-role') !== 'name') return;
+    var item = pFind(t.closest('tr').getAttribute('data-id'));
+    if (!item) return;
+    var v = (t.textContent || '').trim();
+    if (!v) { t.textContent = item.name; return; }
+    item.name = v; save(); renderSummary(); renderShowBar();
+  });
+
+  tbody.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    var t = e.target, role = t.getAttribute('data-role');
+    if (role === 'name') { e.preventDefault(); t.blur(); }
+    if (role === 'quick') {
+      e.preventDefault();
+      var p = t.closest('td').querySelector('[data-role="plus"]');
+      if (p) p.click();
+    }
+    if (role === 'amount') {
+      e.preventDefault();
+      var b = t.closest('div').querySelector('[data-role="save-back"]');
+      if (b) b.click();
+    }
+  });
+
+  /* ================= 公司欠款事件 ================= */
+  var pane = document.getElementById('projectPane');
+
+  function cFind(id) {
+    for (var i = 0; i < state.projects.length; i++) if (state.projects[i].id === id) return state.projects[i];
+    return null;
+  }
+  function findGroup(cat, gid) {
+    for (var i = 0; i < cat.groups.length; i++) if (cat.groups[i].id === gid) return cat.groups[i];
+    return null;
+  }
+  function findRow(grp, rid) {
+    for (var i = 0; i < grp.rows.length; i++) if (grp.rows[i].id === rid) return grp.rows[i];
+    return null;
+  }
+
+  pane.addEventListener('click', function (e) {
+    var card = e.target.closest('.cat-card');
+    if (!card) return;
+    var cat = cFind(card.getAttribute('data-id'));
+    if (!cat) return;
+
+    var btn = e.target.closest('button[data-role]');
+    var head = e.target.closest('[data-role="toggle"]');
+
+    if (!btn) {
+      if (head && !e.target.closest('.name') && !e.target.closest('input') && !e.target.closest('label')) {
+        openId = (openId === cat.id) ? null : cat.id;
+        render();
+      }
+      return;
+    }
+
+    var role = btn.getAttribute('data-role');
+
+    if (role === 'del') {
+      if (!confirm('删除「' + cat.name + '」整个账本？')) return;
+      state.projects = state.projects.filter(function (x) { return x.id !== cat.id; });
+      openId = null; save(); render(); return;
+    }
+
+    if (role === 'add-group') {
+      var gi = card.querySelector('[data-role="gnew"]');
+      var name = (gi.value || '').trim();
+      if (!name) { gi.focus(); gi.classList.add('shake'); setTimeout(function () { gi.classList.remove('shake'); }, 900); return; }
+      cat.groups.push({ id: uid(), name: name, rows: [] });
+      save(); render(); return;
+    }
+
+    if (role === 'del-group') {
+      var gid = btn.getAttribute('data-gid');
+      var g = findGroup(cat, gid);
+      if (!g) return;
+      if (!confirm('删除分类「' + g.name + '」及其 ' + g.rows.length + ' 条记录？')) return;
+      cat.groups = cat.groups.filter(function (x) { return x.id !== gid; });
+      save(); render(); return;
+    }
+
+    if (role === 'toggle-group-done') {
+      var grpF = findGroup(cat, btn.getAttribute('data-gid'));
+      if (!grpF) return;
+      grpF.foldDone = !grpF.foldDone;
+      save(); render(); return;
+    }
+
+    if (role === 'toggle-done') {
+      var boxK = btn.closest('[data-gid]');
+      var gK = boxK ? findGroup(cat, boxK.getAttribute('data-gid')) : null;
+      if (!gK) return;
+      var rowK = findRow(gK, btn.getAttribute('data-rid'));
+      if (!rowK) return;
+
+      if (!rowK.done) {
+        /* 打勾：补一笔系统流水让已发追平应发（auto，取消勾选时自动撤销） */
+        var gap = Math.round((num(rowK.due) - rowPaid(rowK)) * 100) / 100;
+        if (gap > 0) {
+          rowK.flows.push({ id: uid(), date: todayISO(), note: '结清补记', amount: gap, auto: true });
+        }
+        rowK.done = true;
+      } else {
+        /* 取消勾选：撤掉所有系统补记，余额原样回来 */
+        rowK.flows = rowK.flows.filter(function (f) { return !f.auto; });
+        rowK.done = false;
+      }
+      rowK.open = false;
+      save(); render(); return;
+    }
+
+    if (role === 'toggle-fold') {
+      var boxT = btn.closest('[data-gid]');
+      var gT = boxT ? findGroup(cat, boxT.getAttribute('data-gid')) : null;
+      if (!gT) return;
+      var rowT = findRow(gT, btn.getAttribute('data-rid'));
+      if (!rowT) return;
+      rowT.open = !rowT.open;
+      save(); render(); return;
+    }
+
+    if (role === 'add-row') {
+      var box = btn.closest('[data-gid]');
+      var g2 = box ? findGroup(cat, box.getAttribute('data-gid')) : null;
+      if (!g2) return;
+      var labelEl = box.querySelector('[data-role="row-label"]');
+      var dueEl = box.querySelector('[data-role="row-due-new"]');
+      var dueVal = parseFloat(String(dueEl.value || '').replace(/[^\d.\-]/g, ''));
+      if (!isFinite(dueVal) || dueVal <= 0) {
+        dueEl.focus(); dueEl.classList.add('shake');
+        setTimeout(function () { dueEl.classList.remove('shake'); }, 900);
+        return;
+      }
+      g2.rows.push({ id: uid(), label: (labelEl.value || '').trim(), due: dueVal, flows: [] });
+      save(); render(); return;
+    }
+
+    if (role === 'add-flow') {
+      var boxF = btn.closest('[data-gid]');
+      var gF = boxF ? findGroup(cat, boxF.getAttribute('data-gid')) : null;
+      if (!gF) return;
+      var rowF = findRow(gF, btn.getAttribute('data-rid'));
+      if (!rowF) return;
+      rowF.flows.push({ id: uid(), date: todayISO(), note: '', amount: 0 });
+      save(); render();
+      var last = document.querySelector('.cat-card [data-gid="' + gF.id + '"] .mblock[data-rid="' + rowF.id + '"] .fline:last-child .amt-input');
+      if (last) { last.focus(); last.select && last.select(); }
+      return;
+    }
+
+    if (role === 'del-flow') {
+      var boxD = btn.closest('[data-gid]');
+      var gD = boxD ? findGroup(cat, boxD.getAttribute('data-gid')) : null;
+      if (!gD) return;
+      var rowD = findRow(gD, btn.getAttribute('data-rid'));
+      if (!rowD) return;
+      var fid = btn.getAttribute('data-fid');
+      rowD.flows = rowD.flows.filter(function (f) { return f.id !== fid; });
+      stripAuto(rowD);
+      autoDone(rowD);
+      save(); render(); return;
+    }
+
+    if (role === 'del-row') {
+      var box2 = btn.closest('[data-gid]');
+      var g3 = box2 ? findGroup(cat, box2.getAttribute('data-gid')) : null;
+      if (!g3) return;
+      var rid = btn.getAttribute('data-rid');
+      g3.rows = g3.rows.filter(function (r) { return r.id !== rid; });
+      save(); render(); return;
+    }
+  });
+
+  pane.addEventListener('change', function (e) {
+    var t = e.target;
+    var trole = t.getAttribute('data-role');
+    var card = t.closest('.cat-card');
+    var cat = card ? cFind(card.getAttribute('data-id')) : null;
+    if (!cat) return;
+    var box = t.closest('[data-gid]');
+    var grp = box ? findGroup(cat, box.getAttribute('data-gid')) : null;
+    if (!grp) return;
+
+    if (trole === 'row-label-edit') {
+      var rowL = findRow(grp, t.getAttribute('data-rid'));
+      if (!rowL) return;
+      rowL.label = (t.value || '').trim();
+      save();
+      return;
+    }
+
+    if (trole === 'row-due') {
+      var rowD = findRow(grp, t.getAttribute('data-rid'));
+      if (!rowD) return;
+      var dv = parseFloat(String(t.value || '').replace(/[^\d.\-]/g, ''));
+      rowD.due = isFinite(dv) ? dv : 0;
+      stripAuto(rowD);
+      autoDone(rowD);
+      save(); render();
+      return;
+    }
+
+    var frow = findRow(grp, t.getAttribute('data-rid'));
+    if (!frow) return;
+    var fobj = null;
+    for (var i = 0; i < frow.flows.length; i++) {
+      if (frow.flows[i].id === t.getAttribute('data-fid')) { fobj = frow.flows[i]; break; }
+    }
+    if (!fobj) return;
+
+    if (trole === 'flow-date') {
+      fobj.date = t.value || '';
+      save(); render(); return;
+    }
+    if (trole === 'flow-note') {
+      fobj.note = (t.value || '').trim();
+      save(); return;
+    }
+    if (trole === 'flow-amount') {
+      var av = parseFloat(String(t.value || '').replace(/[^\d.]/g, ''));
+      fobj.amount = isFinite(av) ? av : 0;
+      stripAuto(frow);
+      autoDone(frow);
+      save(); render(); return;
+    }
+  });
+
+  pane.addEventListener('focusout', function (e) {
+    var t = e.target;
+    var role = t.getAttribute('data-role');
+    if (role !== 'gname' && role !== 'cname') return;
+    var card = t.closest('.cat-card');
+    var cat = card ? cFind(card.getAttribute('data-id')) : null;
+    if (!cat) return;
+    var v = (t.textContent || '').trim();
+    if (!v) { t.textContent = role === 'gname' ? '未命名分类' : cat.name; return; }
+
+    if (role === 'cname') {
+      cat.name = v;
+    } else {
+      var box = t.closest('[data-gid]');
+      var grp = box ? findGroup(cat, box.getAttribute('data-gid')) : null;
+      if (!grp) return;
+      grp.name = v;
+    }
+    save(); renderSummary(); renderShowBar();
+  });
+
+  pane.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    var t = e.target;
+    var role = t.getAttribute('data-role');
+    if (role === 'gname' || role === 'cname') { e.preventDefault(); t.blur(); return; }
+    if (role === 'row-label-edit') { e.preventDefault(); t.blur(); return; }
+    if (role === 'row-due-new') {
+      e.preventDefault();
+      var b = t.closest('[data-gid]').querySelector('[data-role="add-row"]');
+      if (b) b.click();
+    }
+    if (role === 'gnew') {
+      e.preventDefault();
+      var b2 = t.closest('.cat-detail').querySelector('[data-role="add-group"]');
+      if (b2) b2.click();
+    }
+  });
+
+  /* ================= Tab / 新增 ================= */
+  document.getElementById('tabs').addEventListener('click', function (e) {
+    var btn = e.target.closest('.tab');
+    if (!btn) return;
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    currentTab = btn.getAttribute('data-tab');
+    openId = null;
+    document.getElementById('addLabel').textContent = isPersonal() ? '新增联系人' : '新增账本';
+    document.getElementById('personalPane').classList.toggle('hidden', !isPersonal());
+    document.getElementById('projectPane').classList.toggle('hidden', isPersonal());
+    render();
+  });
+
+  var addForm = document.getElementById('addForm');
+  var newName = document.getElementById('newName');
+  var newBase = document.getElementById('newBase');
+
+  document.getElementById('addBtn').addEventListener('click', function () {
+    addForm.classList.toggle('hidden');
+    if (!addForm.classList.contains('hidden')) {
+      newName.placeholder = isPersonal() ? '输入联系人' : '输入账本名，如 工资拖欠情况';
+      newBase.placeholder = isPersonal() ? '借出本金（可留空）' : '（账本不需要填金额）';
+      newName.focus();
+    }
+  });
+  document.getElementById('cancelNew').addEventListener('click', function () {
+    addForm.classList.add('hidden');
+    newName.value = ''; newBase.value = '';
+  });
+  document.getElementById('saveNew').addEventListener('click', function () {
+    var name = newName.value.trim();
+    if (!name) { newName.focus(); return; }
+    if (isPersonal()) state.personal.push(blankP(name, newBase.value));
+    else state.projects.push(blankC(name));
+    save();
+    newName.value = ''; newBase.value = '';
+    addForm.classList.add('hidden');
+    openId = null;
+    render();
+  });
+  newName.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') document.getElementById('saveNew').click();
+  });
+
+  syncHome();
+  document.getElementById('addLabel').textContent = isPersonal() ? '新增联系人' : '新增账本';
+  if (state.projects.length && !openId) openId = state.projects[0].id;
+  render();
+</script>
+
+</body>
+</html>
